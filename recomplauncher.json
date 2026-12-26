@@ -1,0 +1,403 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "T2 Recomp",
+  "repo": "tworth801/T2Recomp",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Terminator 2: Judgment Day arcade set, revision LA4 (term2.zip)",
+      "help": "The MAME-style ROM set of the 1991 arcade board. Every chip is checked when the game starts.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "zip"
+          ]
+        }
+      ],
+      "dumps": [
+        { "name": "Terminator 2 (rev LA4 08/03/92)", "size": 4548813, "crc32": "1d7e5396" }
+      ]
+    }
+  ],
+  "start": {
+    "program": [
+      "T2Recomp.exe"
+    ],
+    "args": [
+      "--rom",
+      "{input:game}",
+      "--data",
+      "{data}"
+    ],
+    "opens": "game"
+  },
+  "config": [
+    {
+      "id": "main",
+      "format": "json",
+      "file": [
+        {
+          "path": "{data}/config.json"
+        }
+      ]
+    }
+  ],
+  "folders": {
+    "data": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/logs"
+      }
+    ],
+    "mods": [
+      {
+        "path": "{data}/hd"
+      }
+    ]
+  },
+  "saves": [
+    "{data}/nvram.bin",
+    "{data}/config.json"
+  ],
+  "settings": [
+    {
+      "id": "preset",
+      "label": "Picture preset",
+      "group": "Picture",
+      "help": "Purist 1991 shows the original arcade picture. Ultra modern turns on widescreen, smooth motion and the improvements. You can change every part below.",
+      "choices": [
+        { "label": "Ultra modern", "set": { "graphics/interpolation": "true", "graphics/aspect": "\"16:9\"", "graphics/edgeFill": "true", "graphics/edgeAim": "true", "graphics/hudEdges": "true", "graphics/filter": "\"bicubic\"", "graphics/hdSprites": "true", "graphics/deband": "true", "graphics/grading": "true", "graphics/bloom": "true", "graphics/crt": "false", "graphics/bezel": "false", "graphics/crosshair": "\"cross\"", "graphics/flash": "\"reduced\"" } },
+        { "label": "Purist 1991", "set": { "graphics/interpolation": "false", "graphics/aspect": "\"4:3\"", "graphics/edgeFill": "false", "graphics/edgeAim": "false", "graphics/hudEdges": "false", "graphics/filter": "\"nearest\"", "graphics/hdSprites": "false", "graphics/deband": "false", "graphics/grading": "false", "graphics/bloom": "false", "graphics/crt": "false", "graphics/bezel": "false", "graphics/crosshair": "\"game\"", "graphics/flash": "\"original\"" } }
+      ],
+      "defaults": {
+        "graphics/interpolation": "true",
+        "graphics/aspect": "\"16:9\"",
+        "graphics/edgeFill": "true",
+        "graphics/edgeAim": "true",
+        "graphics/hudEdges": "true",
+        "graphics/filter": "\"bicubic\"",
+        "graphics/hdSprites": "true",
+        "graphics/deband": "true",
+        "graphics/grading": "true",
+        "graphics/bloom": "true",
+        "graphics/crt": "false",
+        "graphics/bezel": "false",
+        "graphics/crosshair": "\"cross\"",
+        "graphics/flash": "\"reduced\""
+      }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect ratio",
+      "group": "Picture",
+      "help": "Widescreen shows more of the level. Nothing is stretched.",
+      "choices": [
+        { "label": "4:3 (original)", "set": { "graphics/aspect": "\"4:3\"" } },
+        { "label": "16:9", "set": { "graphics/aspect": "\"16:9\"" } },
+        { "label": "21:9", "set": { "graphics/aspect": "\"21:9\"" } }
+      ],
+      "defaults": { "graphics/aspect": "\"16:9\"" }
+    },
+    {
+      "id": "fullscreen",
+      "label": "Full Screen",
+      "group": "Picture",
+      "help": "F11 does the same while playing. Big Picture mode always starts full screen.",
+      "choices": [
+        { "label": "On", "set": { "input/fullscreen": "true" } },
+        { "label": "Off", "set": { "input/fullscreen": "false" } }
+      ],
+      "defaults": { "input/fullscreen": "false" }
+    },
+    {
+      "id": "smooth",
+      "label": "Smooth Motion",
+      "group": "Picture",
+      "help": "Draws extra steps between the game's own 54.7 pictures a second. The game runs at the same speed.",
+      "choices": [
+        { "label": "On", "set": { "graphics/interpolation": "true" } },
+        { "label": "Off", "set": { "graphics/interpolation": "false" } }
+      ],
+      "defaults": { "graphics/interpolation": "true" }
+    },
+    {
+      "id": "filter",
+      "label": "Sprite Scaling",
+      "group": "Picture",
+      "choices": [
+        { "label": "Blocks (original)", "set": { "graphics/filter": "\"nearest\"" } },
+        { "label": "Sharp", "set": { "graphics/filter": "\"sharp\"" } },
+        { "label": "Smooth", "set": { "graphics/filter": "\"bicubic\"" } }
+      ],
+      "defaults": { "graphics/filter": "\"bicubic\"" }
+    },
+    {
+      "id": "flash",
+      "label": "Screen Flashes",
+      "group": "Picture",
+      "help": "The game flashes the whole screen when you shoot. This softens it.",
+      "choices": [
+        { "label": "Original", "set": { "graphics/flash": "\"original\"" } },
+        { "label": "Reduced", "set": { "graphics/flash": "\"reduced\"" } },
+        { "label": "Muzzle flash only", "set": { "graphics/flash": "\"muzzle\"" } }
+      ],
+      "defaults": { "graphics/flash": "\"reduced\"" }
+    },
+    {
+      "id": "crosshair",
+      "label": "Crosshair",
+      "group": "Picture",
+      "choices": [
+        { "label": "Original", "set": { "graphics/crosshair": "\"game\"" } },
+        { "label": "Cross", "set": { "graphics/crosshair": "\"cross\"" } },
+        { "label": "Dot", "set": { "graphics/crosshair": "\"dot\"" } },
+        { "label": "Circle", "set": { "graphics/crosshair": "\"circle\"" } },
+        { "label": "Hidden", "set": { "graphics/crosshair": "\"hidden\"" } }
+      ],
+      "defaults": { "graphics/crosshair": "\"cross\"" }
+    },
+    {
+      "id": "crt",
+      "label": "CRT Look",
+      "group": "Picture",
+      "help": "Scanlines and a slightly curved picture, like an old monitor.",
+      "choices": [
+        { "label": "On", "set": { "graphics/crt": "true" } },
+        { "label": "Off", "set": { "graphics/crt": "false" } }
+      ],
+      "defaults": { "graphics/crt": "false" }
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "group": "Picture",
+      "choices": [
+        { "label": "On", "set": { "graphics/vsync": "true" } },
+        { "label": "Off", "set": { "graphics/vsync": "false" } }
+      ],
+      "defaults": { "graphics/vsync": "false" }
+    },
+    {
+      "id": "fps",
+      "label": "Frame Rate Limit",
+      "group": "Picture",
+      "choices": [
+        { "label": "None", "set": { "graphics/fpsLimit": "0" } },
+        { "label": "60 fps", "set": { "graphics/fpsLimit": "60" } },
+        { "label": "90 fps", "set": { "graphics/fpsLimit": "90" } },
+        { "label": "120 fps", "set": { "graphics/fpsLimit": "120" } },
+        { "label": "144 fps", "set": { "graphics/fpsLimit": "144" } },
+        { "label": "165 fps", "set": { "graphics/fpsLimit": "165" } },
+        { "label": "240 fps", "set": { "graphics/fpsLimit": "240" } },
+        { "label": "360 fps", "set": { "graphics/fpsLimit": "360" } }
+      ],
+      "defaults": { "graphics/fpsLimit": "0" }
+    },
+    {
+      "id": "edgeaim",
+      "label": "Shoot in the Extra Edges",
+      "group": "Picture",
+      "help": "Widescreen: also hit what is in the extra picture on both sides. This makes the game a little easier.",
+      "choices": [
+        { "label": "On", "set": { "graphics/edgeAim": "true" } },
+        { "label": "Off", "set": { "graphics/edgeAim": "false" } }
+      ],
+      "defaults": { "graphics/edgeAim": "true" },
+      "advanced": true
+    },
+    {
+      "id": "hudedges",
+      "label": "Energy and Score at the Screen Edge",
+      "group": "Picture",
+      "help": "Only matters in widescreen.",
+      "choices": [
+        { "label": "On", "set": { "graphics/hudEdges": "true" } },
+        { "label": "Off", "set": { "graphics/hudEdges": "false" } }
+      ],
+      "defaults": { "graphics/hudEdges": "true" },
+      "advanced": true
+    },
+    {
+      "id": "edgefill",
+      "label": "Continue Backgrounds",
+      "group": "Picture",
+      "help": "Widescreen: lets backgrounds that stop at the old 4:3 edge run on.",
+      "choices": [
+        { "label": "On", "set": { "graphics/edgeFill": "true" } },
+        { "label": "Off", "set": { "graphics/edgeFill": "false" } }
+      ],
+      "defaults": { "graphics/edgeFill": "true" },
+      "advanced": true
+    },
+    {
+      "id": "scale",
+      "label": "Render Scale",
+      "group": "Picture",
+      "help": "Internal resolution compared with the window. Lower is faster.",
+      "slider": { "key": "graphics/renderScale", "min": 0.5, "max": 2, "step": 0.05, "format": "%.2f" },
+      "defaults": { "graphics/renderScale": "1.0" },
+      "advanced": true
+    },
+    {
+      "id": "bloom",
+      "label": "Glow",
+      "group": "Picture",
+      "choices": [
+        { "label": "On", "set": { "graphics/bloom": "true" } },
+        { "label": "Off", "set": { "graphics/bloom": "false" } }
+      ],
+      "defaults": { "graphics/bloom": "true" },
+      "advanced": true
+    },
+    {
+      "id": "deband",
+      "label": "Smooth Colour Gradients",
+      "group": "Picture",
+      "choices": [
+        { "label": "On", "set": { "graphics/deband": "true" } },
+        { "label": "Off", "set": { "graphics/deband": "false" } }
+      ],
+      "defaults": { "graphics/deband": "true" },
+      "advanced": true
+    },
+    {
+      "id": "hdr",
+      "label": "HDR Output",
+      "group": "Picture",
+      "help": "Turn on HDR for the screen in Windows first. Not yet tested on a real HDR screen.",
+      "choices": [
+        { "label": "Off", "set": { "graphics/hdr": "\"off\"" } },
+        { "label": "scRGB (16-bit)", "set": { "graphics/hdr": "\"scrgb\"" } },
+        { "label": "HDR10 (10-bit)", "set": { "graphics/hdr": "\"hdr10\"" } }
+      ],
+      "defaults": { "graphics/hdr": "\"off\"" },
+      "advanced": true
+    },
+    {
+      "id": "padplayer",
+      "label": "First Controller Plays",
+      "group": "Controls",
+      "help": "Choose Player 2 to play together with one mouse and one controller.",
+      "choices": [
+        { "label": "Player 1", "set": { "input/padPlayer": "0" } },
+        { "label": "Player 2", "set": { "input/padPlayer": "1" } }
+      ],
+      "defaults": { "input/padPlayer": "0" }
+    },
+    {
+      "id": "padspeed",
+      "label": "Crosshair Speed",
+      "group": "Controls",
+      "help": "How fast the crosshair moves with a controller.",
+      "slider": { "key": "input/padSpeed", "min": 1, "max": 10, "step": 1, "format": "%.0f" },
+      "defaults": { "input/padSpeed": "5" }
+    },
+    {
+      "id": "deadzone",
+      "label": "Stick Dead Zone",
+      "group": "Controls",
+      "help": "Raise this when the crosshair drifts by itself.",
+      "slider": { "key": "input/deadZone", "min": 0, "max": 0.5, "step": 0.01, "format": "%.2f" },
+      "defaults": { "input/deadZone": "0.15" }
+    },
+    {
+      "id": "rumble",
+      "label": "Controller Rumble",
+      "group": "Controls",
+      "help": "Rumble when you shoot.",
+      "choices": [
+        { "label": "On", "set": { "input/rumble": "true" } },
+        { "label": "Off", "set": { "input/rumble": "false" } }
+      ],
+      "defaults": { "input/rumble": "true" }
+    },
+    {
+      "id": "twomice",
+      "label": "Two Mice or Light Guns",
+      "group": "Controls",
+      "help": "Each player gets a mouse or light gun. Not yet tested with real light guns.",
+      "choices": [
+        { "label": "On", "set": { "input/twoMice": "true" } },
+        { "label": "Off", "set": { "input/twoMice": "false" } }
+      ],
+      "defaults": { "input/twoMice": "false" },
+      "advanced": true
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Sound",
+      "slider": { "key": "input/volume", "min": 0, "max": 1, "step": 0.05, "format": "%.2f" },
+      "defaults": { "input/volume": "0.8" }
+    },
+    {
+      "id": "mute",
+      "label": "Mute",
+      "group": "Sound",
+      "choices": [
+        { "label": "On", "set": { "input/mute": "true" } },
+        { "label": "Off", "set": { "input/mute": "false" } }
+      ],
+      "defaults": { "input/mute": "false" }
+    },
+    {
+      "id": "freeplay",
+      "label": "Free Play",
+      "group": "Game",
+      "help": "On: just press Start. Off: insert coins first, with 5 or the View button.",
+      "choices": [
+        { "label": "On", "set": { "game/freePlay": "true" } },
+        { "label": "Off", "set": { "game/freePlay": "false" } }
+      ],
+      "defaults": { "game/freePlay": "true" }
+    },
+    {
+      "id": "language",
+      "label": "Language",
+      "group": "Game",
+      "help": "The language of the settings menu and messages. The game itself is in English.",
+      "choices": [
+        { "label": "English", "set": { "game/dutch": "false" } },
+        { "label": "Nederlands", "set": { "game/dutch": "true" } }
+      ],
+      "defaults": { "game/dutch": "false" }
+    },
+    {
+      "id": "pausemenu",
+      "label": "Pause While the Menu Is Open",
+      "group": "Game",
+      "choices": [
+        { "label": "On", "set": { "game/pauseInMenu": "true" } },
+        { "label": "Off", "set": { "game/pauseInMenu": "false" } }
+      ],
+      "defaults": { "game/pauseInMenu": "true" }
+    }
+  ],
+  "actions": [
+    {
+      "id": "mods",
+      "label": "Open HD Sprites Folder",
+      "help": "Put your own replacement sprites (.dds) here.",
+      "open": "mods"
+    },
+    { "id": "data", "label": "Open Settings and Scores Folder", "open": "data" }
+  ],
+  "exit_codes": {
+    "20": "The game could not use your ROM set. It needs a complete term2.zip of revision LA4. Pick it again on the game's page.",
+    "22": "The game could not use the graphics card. It needs DirectX 12 with Shader Model 6.0. Installing the newest graphics driver often helps."
+  },
+  "system": {
+    "windows": {
+      "version": "10",
+      "graphics": { "d3d12": "11_0" }
+    },
+    "minimum": { "os": "Windows 10 or 11, 64-bit", "gpu": "A DirectX 12 graphics card with Shader Model 6.0" }
+  }
+}

@@ -1,0 +1,2 @@
+cd @T2@; O=@DEV@/o2; mkdir -p $O; F="-std=c++23 -O2 -fno-strict-aliasing -fwrapv -Isrc/core -Isrc/engine -Ithird_party/ymfm -Ithird_party/miniz -Ithird_party -w"
+ls src/core/{m6809,soundboard,yunit,romset,tms34010,recomp_stub}.cpp src/engine/*.cpp third_party/ymfm/ymfm_opm.cpp tests/engine_test.cpp | xargs -P2 -I{} sh -c 'g++ '"$F"' -c {} -o '$O'/$(basename {} .cpp).o' && g++ $O/*.o @DEV@/o/miniz*.o -o @DEV@/engine_test -lpthread

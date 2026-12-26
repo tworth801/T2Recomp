@@ -1,0 +1,11 @@
+#include <vector>
+#include "@T2@/src/core/yunit.hpp"
+std::vector<bool> g_trace(0x80000); extern uint32_t g_watch; 
+#include <cstdio>
+#include <set>
+static std::set<uint32_t> g_seen; int g_hit[3][3]; int g_last[3]; int g_obj[8]; extern uint32_t g_stop; static uint32_t ring[64]; static unsigned rp;
+const bool recomp_available=true;
+void recomp_run(Tms34010& c){c.m_executing=1;c.check_interrupt();uint32_t seq=0;do{if(Tms34010::is_hook(c.m_pc)&&c.code_hook())continue;c.m_ppc=c.m_pc;if(c.m_pc!=seq&&c.m_pc>=0xff800000u)g_trace[(c.m_pc-0xff800000u)>>4]=true;if(g_stop){if(c.m_pc!=seq)ring[rp++&63]=c.m_pc; if(c.m_pc==g_stop){printf("STOP %08x A8=%x A13=%x via:",g_stop,c.m_regs[8].reg,c.m_regs[13].reg);for(unsigned i=0;i<64;i++)printf(" %x",ring[(rp+i)&63]);puts("");fflush(stdout);g_stop=0;}}if(c.m_pc==0xffc576d0){int x=int16_t(c.m_regs[1].xy.x-c.m_regs[3].xy.x)+c.aim_x[0],y=int16_t(c.m_regs[1].xy.y);uint32_t sz=c.TMS34010_RDMEM_DWORD(uint32_t(c.m_regs[8].reg)+0x260);int w=int16_t(sz),h=int16_t(sz>>16);bool v=y<254&&y+h>0;if(v){g_obj[0]+=x<0&&x+w>-152;g_obj[1]+=x+w>0&&x<400;g_obj[2]+=x<552&&x+w>400;g_obj[3]+=x+w<=-152;g_obj[4]+=x>=552;g_obj[5]+=x+w<=0&&x+w>-152;g_obj[6]+=x>=400&&x<552;if(x>=400&&x<540&&w>0){g_last[0]=x;g_last[1]=y;g_last[2]=w|h<<16;g_obj[7]=int(c.m_regs[8].reg);}}}if(c.m_pc==0xffc577a0||c.m_pc==0xffc57770||c.m_pc==0xffc574e0){int k=c.m_pc==0xffc574e0?2:c.m_pc==0xffc577a0;int x=c.aim_x[0];g_hit[k][x<0?0:x>399?2:1]++;}uint16_t op=c.ROPCODE();if(c.m_ppc==0xffce64f0){uint32_t s=c.m_regs[13].reg+0x470;printf("HK A11=%x A13=%x val=%x\n",c.m_regs[11].reg,c.m_regs[13].reg,s>=0x1000000&&s<0x1100000?c.TMS34010_RDMEM_DWORD(s):0);fflush(stdout);}uint16_t bw=g_watch?c.m_ram[(g_watch>>4)&0xffff]:0;c.execute_op(op);if(g_watch){uint16_t nw=c.m_ram[(g_watch>>4)&0xffff];if(nw!=bw&&g_seen.insert(c.m_ppc).second){printf("W %08x: %04x->%04x pc=%08x A0=%x A8=%x A13=%x\n",g_watch,bw,nw,c.m_ppc,c.m_regs[0].reg,c.m_regs[8].reg,c.m_regs[13].reg);fflush(stdout);}}
+ // sequential = address after operands of a non-taken instruction; approximate by distance
+ seq=(c.m_pc>c.m_ppc&&c.m_pc-c.m_ppc<=80&&(op&0xf000)!=0xc000)?c.m_pc:0;}while(c.m_icount>0);c.m_executing=0;}
+uint32_t g_watch=0; uint32_t g_stop=0; 

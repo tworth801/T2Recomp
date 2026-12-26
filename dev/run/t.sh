@@ -1,0 +1,1 @@
+cd @DEV@/run; env -i HOME=@DEV@ PATH=/usr/bin:/bin DISPLAY=:9 WINEPREFIX=@DEV@/wp3 WINEDLLOVERRIDES="dxgi,d3d12,d3d12core=n;mscoree,mshtml=d" WINEDEBUG=${WD:--all} DXVK_LOG_LEVEL=error VKD3D_DEBUG=err VKD3D_SHADER_DEBUG=none LP_NUM_THREADS=2 timeout ${T:-150} /usr/lib/wine/wine64 explorer /desktop=t2,1920x1080 ${EXE:-T2Recomp.exe} "$@" 2>&1 | grep -v fixme | tail -${N:-12}

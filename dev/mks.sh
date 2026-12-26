@@ -1,0 +1,2 @@
+cd @T2@; O=@DEV@/o3; F="-std=c++23 -O2 -fno-strict-aliasing -fwrapv -Isrc/core -Isrc/engine -Ithird_party/ymfm -Ithird_party/miniz -Ithird_party -w"
+for f in src/engine/*.cpp @DEV@/scan.cpp; do echo $f; done | xargs -P2 -I{} sh -c 'g++ '"$F"' -c {} -o '$O'/$(basename {} .cpp).o' && g++ $O/*.o @DEV@/o/{miniz,miniz_tdef,miniz_tinfl,miniz_zip,m6809,soundboard,yunit,romset,tms34010,ymfm_opm}.o @DEV@/o/r_*.o -o @DEV@/scan -lpthread

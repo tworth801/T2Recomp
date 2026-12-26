@@ -1,0 +1,38 @@
+// scan rom stage maxticks every outprefix [aspect 0/1/2] [p2] : plays with a bot, dumps composed widescreen frames + mirrored layer log
+#include "EngineLoop.hpp"
+#include <cstdio>
+#include <map>
+#include <set>
+#include <tuple>
+#include <cstring>
+std::vector<bool> g_trace;
+using namespace t2;
+static bool g_hud;static uint16_t g_bg;
+static void Raster(const Frame&f,std::span<const SpriteInstance> sp,const std::vector<uint8_t>&G,int m,std::vector<uint8_t>&o,std::vector<uint8_t>* mirrorMask){
+ const int W=404+2*m,H=255;o.assign(size_t(W*H*3),0);float fd=1;auto put=[&](int gx,int y,uint16_t pen){int c=W-1-(gx+m);if(c<0||c>=W||y<0||y>=H)return;uint16_t q=f.pal[pen&0xfff];uint8_t*p=&o[size_t(y*W+c)*3];float O=1-fd;p[0]=uint8_t(p[0]*O+fd*((q&31)<<3));p[1]=uint8_t(p[1]*O+fd*((q>>5&31)<<3));p[2]=uint8_t(p[2]*O+fd*((q>>10&31)<<3));};
+ auto lay=[&](uint16_t bit){for(int y=0;y<H;y++)for(int x=0;x<(m?400:404);x++){uint16_t v=f.layer[size_t(y*512+x)];if(m&&!y&&!f.pal[v&0xfff])continue;if(v&bit)put(x+(g_hud&&y<23?(x>=HudPanel1?m:x<HudPanel2?-m:0):0),y,v&0xfff);}};
+ for(int i=0;m&&g_bg&&i<W*H;i++){o[i*3]=uint8_t((g_bg&31)<<3);o[i*3+1]=uint8_t((g_bg>>5&31)<<3);o[i*3+2]=uint8_t((g_bg>>10&31)<<3);}
+ lay(0x4000);for(auto&s:sp){int w=int(s.w),h=int(s.h);uint32_t op=s.cmd&15,col=s.cmd>>16&255;for(int y=0;y<h;y++)for(int i=0;i<w;i++){int sx=(s.cmd&16)?w-1-i:i;fd=(s.cmd&FadeHigh)?std::min(1.f,(w-i-.5f)/FadeWidth):(s.cmd&FadeLow)?std::min(1.f,(i+.5f)/FadeWidth):1;uint32_t p=op>=12?1:G[(s.gfx+uint32_t(y*s.rowbytes+sx))&0x7fffff]&63;uint32_t pen;if(op>=12)pen=s.pal|col;else if(!p){if(op&4)pen=s.pal|col;else if(op&1)pen=s.pal;else continue;}else{if(op&8)pen=s.pal|col;else if(op&2)pen=s.pal|p;else continue;}put(int(std::lround(s.x))+i,int(std::lround(s.y))+y,uint16_t(((pen&0xc000)>>8)|(pen&0xf3f)));}}
+ fd=1;lay(0x8000);}
+int main(int c,char**v){std::string err;auto rs=load_romset(v[1],err);if(!err.empty()){puts(err.c_str());return 1;}int stage=atoi(v[2]),maxT=atoi(v[3]),every=atoi(v[4]);std::string pre=v[5];int asp=c>6?atoi(v[6]):1;bool p2=c>7&&atoi(v[7]);
+ auto hw=std::make_unique<YUnit>(rs);auto G=hw->gfx;EngineLoop e(std::move(hw),pre+".nv");{std::ofstream n(pre+".nv",std::ios::binary);std::ifstream i("@DEV@/nv.bin",std::ios::binary);n<<i.rdbuf();}
+ GraphicsConfig g=GraphicsConfig::Make(Preset::UltraModern);g.aspect=AspectMode(asp);e.SetGraphics(g);e.WithMachine([&](YUnit&,auto&){for(auto&q:e.cheats.player)q.energy=q.gunPower=q.rockets=true;e.cheats.protectVehicle=true;});
+ {PadInput z;e.RunFrames(10,z);} e.JumpToStage(stage);PadInput p;SceneBuilder sb;unsigned r=7;auto rnd=[&]{r=r*1103515245u+12345u;return float((r>>16)&0x7fff)/32768.f;};FILE*o=fopen((pre+".raw").c_str(),"wb");FILE*ix=fopen((pre+".idx").c_str(),"w");std::vector<uint8_t> im;std::map<std::tuple<int,int,int,uint32_t>,std::array<int,4>> log;
+ e.Poll();int last=stage;int m=ExtraColumns(g.aspect);
+ for(int t=0;t<maxT;t++){if(p2&&t==30){p.coin[0]=true;}if(p2&&t==40)p.coin[0]=false;if(p2&&t==60)p.start[1]=true;if(p2&&t==70)p.start[1]=false;
+  bool fire=t>int(atoi(c>8?v[8]:"600"));if(getenv("MAD")){if(t%3==0&&sb.Current())for(int i=0;i<2;i++){std::vector<const Blit*> en;for(auto&b:sb.Current()->blits)if(b.pal>=0x300&&b.pal<0x1000&&b.w*b.h>200&&b.y>20&&b.x>-60&&b.x<440)en.push_back(&b);
+    if(en.size()&&rnd()<.85f){auto*b=en[size_t(rnd()*float(en.size()-1))];p.gun[i].x=std::clamp(1-float(b->x+b->w/2)/400,-.15f,1.15f);p.gun[i].y=std::clamp(float(b->y+b->h*(.2f+.6f*rnd()))/254,0.f,1.f);}else{p.gun[i].x=rnd();p.gun[i].y=rnd();}p.gun[i].trigger=fire;p.gun[i].bomb=fire&&t%12==0;}if(t%12==6)for(auto&q:p.gun)q.bomb=false;}
+  else{if(t%9==0)for(int i=0;i<2;i++){p.gun[i].x=rnd();p.gun[i].y=0.25f+0.6f*rnd();p.gun[i].trigger=fire;p.gun[i].bomb=fire&&t%180==0;}if(t%9==7)for(auto&q:p.gun)q.trigger=q.bomb=false;}
+  e.RunFrames(1,p);auto s=e.Poll();e.TakeAudio();for(auto&f:s.fresh)sb.Push(f);int st=0,en=0;e.WithMachine([&](YUnit&,auto&b){st=b.Stage();en=b.template Read<uint16_t>(map::Player[0]+map::player::Energy).value_or(0);});
+  if(st!=last){printf("tick %d stage %d->%d\n",t,last,st);last=st;}
+  if(!sb.Current())continue;auto sp=sb.Build(1.f,g);
+  if(getenv("LAY")&&sp.size()>sb.Current()->blits.size()&&t>125){static std::map<std::tuple<int,int>,int> seen;auto&B=sb.Current()->blits;for(size_t i=0,j=0;i<sp.size();i++){auto&q=sp[i];bool orig=false;for(auto&b:B)if(b.gfx==q.gfx&&b.x==int(q.x)&&b.y==int(q.y)&&((b.cmd&31)==(q.cmd&31)))orig=true;if(orig)continue;auto&n=seen[{int(q.pal),int(q.h)}];if(n++==0){printf("t%d pal %04x y%d h%d:",t,q.pal,int(q.y),int(q.h));for(auto&b:B)if(b.pal==q.pal&&b.y==int(q.y)&&b.h==int(q.h))printf(" [%06x x%d w%d rb%d c%x]",b.gfx,b.x,b.w,b.rowbytes,b.cmd&31);puts("");}}}
+  if(getenv("DUMP")){static std::set<int> want=[]{std::set<int> r;std::string q=getenv("DUMP");size_t p=0;while(p<q.size()){r.insert(atoi(q.c_str()+p));p=q.find(',',p);if(p==std::string::npos)break;p++;}return r;}();if(want.count(t)){printf("--- s%d t%d\n",st,t);for(auto&b:sb.Current()->blits)if((b.w>=16&&b.h>=3)||getenv("ALL"))printf("%06x pal %04x x%d..%d y%d h%d rb%d c%x\n",b.gfx,b.pal,b.x,b.x+b.w,b.y,b.h,b.rowbytes,b.cmd&31);}}
+  if(getenv("PER")&&t>125&&en>0){struct A{std::map<int,int> ps;int n=0,x0max=-999,x0min=999,x1min=9999,x1max=-999,t0=0,t1=0,w=0,h=0,gapL=0,gapR=0;};static std::map<std::pair<int,uint32_t>,A> al;static bool reg=false;if(!reg){reg=true;atexit([]{for(auto&[k,a]:al)if(a.gapL||a.gapR)printf("PER s%d gfx %06x w%d h%d n%d x0 %d..%d x1 %d..%d gapL %d gapR %d t%d..%d\n",k.first,k.second,a.w,a.h,a.n,a.x0min,a.x0max,a.x1min,a.x1max,a.gapL,a.gapR,a.t0,a.t1),[&]{for(auto&[p,q]:a.ps)printf("   P%d:%d",p,q);puts("");}();});}
+   std::map<std::tuple<uint32_t,int,int>,std::vector<const Blit*>> gr;for(auto&b:sb.Current()->blits)if(b.w>=40&&b.w==std::abs(b.rowbytes))gr[{b.gfx,b.y,b.cmd&31}].push_back(&b);for(auto&[k,v]:gr){if(v.size()<2)continue;std::ranges::sort(v,{},[](auto*q){return q->x;});bool ok=true;int P=v[1]->x-v[0]->x;for(size_t i=1;i<v.size();i++)ok&=std::abs(v[i]->x-v[i-1]->x-P)<=1;if(!ok||std::abs(P-v[0]->w)>4)continue;int x0=v[0]->x,x1=v.back()->x+v.back()->w;for(auto&b:sb.Current()->blits)if(b.pal==v[0]->pal&&b.y==v[0]->y&&b.h==v[0]->h){x0=std::min<int>(x0,b.x);x1=std::max<int>(x1,b.x+b.w);}
+    auto&a=al[{st,std::get<0>(k)}];if(!a.n++)a.t0=t;a.t1=t;a.w=v[0]->w;a.h=std::max<int>(a.h,v[0]->h);for(size_t i=1;i<v.size();i++)a.ps[v[i]->x-v[i-1]->x]++;a.x0max=std::max(a.x0max,x0);a.x0min=std::min(a.x0min,x0);a.x1min=std::min(a.x1min,x1);a.x1max=std::max(a.x1max,x1);a.gapL+=x0>-m;a.gapR+=x1<400+m;}}
+  auto&B=sb.Current()->blits;if(sp.size()>B.size()){std::multiset<uint32_t> own;for(auto&b:B)own.insert(b.gfx);for(size_t i=0;i<sp.size();i++){auto&q=sp[i];bool orig=false;for(auto&b:B)if(b.gfx==q.gfx&&b.x==int(q.x)&&b.y==int(q.y)&&((b.cmd&31)==(q.cmd&31))){orig=true;break;}if(!orig){auto&a=log[{int(q.pal),int(q.y),int(q.h),q.gfx}];if(!a[0])a[1]=t;a[0]++;a[2]=t;a[3]=int(q.w);}}}
+  g_hud=m&&g.hudEdges&&sb.HudPanels();g_bg=sb.BackdropColour();
+  if(t%every==0){Raster(*sb.Current(),sp,G,m,im,nullptr);if(getenv("PAIR")){if(sp.size()==sb.Current()->blits.size())continue;fwrite(im.data(),1,im.size(),o);auto h=g;h.edgeFill=false;sp=sb.Build(1.f,h);Raster(*sb.Current(),sp,G,m,im,nullptr);fprintf(ix,"%d %d\n",t,st);}fwrite(im.data(),1,im.size(),o);fprintf(ix,"%d %d\n",t,st);}
+  if(st!=stage&&st%20!=stage&&t>400){if(maxT>t+400)maxT=t+400;stage=st;}}
+ fclose(o);fclose(ix);FILE*l=fopen((pre+".log").c_str(),"w");for(auto&[k,a]:log)fprintf(l,"pal %04x y %4d h %3d gfx %06x w %3d n %6d t %d..%d\n",std::get<0>(k),std::get<1>(k),std::get<2>(k),std::get<3>(k),a[3],a[0],a[1],a[2]);fclose(l);printf("done %s mirrored kinds %zu\n",pre.c_str(),log.size());}

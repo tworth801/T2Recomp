@@ -1,0 +1,1 @@
+cd @T2@; LD_LIBRARY_PATH=@DEV@/ref/dl/dxcl/lib python3 tools/embed_shaders.py @DEV@/ref/dl/dxcl/bin/dxc shaders generated_shaders/shader_blobs.inc && cmake --build @DEV@/bw 2>&1 | grep -E "error|FAILED"; cp @DEV@/bw/T2Recomp.exe @DEV@/run/; cp -r shaders @DEV@/run/
