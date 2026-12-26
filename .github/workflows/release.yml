@@ -17,4 +17,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on=($2==v)} on&&!/^## /' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/*.zip --title "T2 Recomp ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          # The release can already be there: made on the website together with the tag.
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "T2 Recomp ${GITHUB_REF_NAME#v}" --notes-file notes.md
+          gh release upload "$GITHUB_REF_NAME" dist/*.zip --clobber
+          gh release edit "$GITHUB_REF_NAME" --title "T2 Recomp ${GITHUB_REF_NAME#v}" --notes-file notes.md

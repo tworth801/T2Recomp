@@ -42,6 +42,6 @@ Alles staat naast `T2Recomp.exe`: `config.json`, `nvram.bin`, `logs` en `hd_expo
 ## Een nieuwe versie uitbrengen
 
 1. Pas het versienummer aan in `CMakeLists.txt` en `src/app/app.rc`, en schrijf in `CHANGELOG.md` wat er nieuw is.
-2. Push een tag, bijvoorbeeld `v1.2.1`. GitHub bouwt dan zelf de zip en maakt er een release van. RecompLauncher haalt die vanzelf op.
+2. Maak op GitHub een release met een nieuwe tag, bijvoorbeeld `v1.2.1` (of push die tag). GitHub bouwt dan zelf de zip en zet die er met de tekst uit `CHANGELOG.md` bij. Dat duurt een paar minuten. RecompLauncher haalt die vanzelf op.
 
 Deel nooit: de ROM, de map `generated`, een zip met `private` in de naam, of `hd_export`. Daar zit inhoud van het spel in.
