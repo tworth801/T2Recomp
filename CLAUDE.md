@@ -9,7 +9,7 @@ Native Windows-recompilatie van Terminator 2: Judgment Day (Midway Y-Unit, 1991,
 - Preset Puristisch 1991 toont het originele beeld: elke nieuwe optie staat daar uit.
 - Claim niets over een echte pc, HDR, VRR, lightguns of twee muizen: dat is nog nooit getest. Alles is gecontroleerd onder Wine met een softwarematige videokaart.
 
-## Stand: 1.2.0 in ontwikkeling
+## Stand: 1.2.1 uitgebracht
 Af en getest:
 - [x] Breedbeeld zonder spiegelen: `src/engine/Backdrop.hpp`, uitleg in `docs/REVERSE-ENGINEERING.md`. Alle 7 levels nagelopen op 16:9; op 21:9 zijn vooral de levelstarts en het einde van level 3 bekeken. Niet gezien: het einde van level 7 na de smeltpot en de aftiteling.
 - [x] Energiebalk, gunpower en score aan de schermrand (`hudEdges`), 4:3 ongewijzigd.
@@ -24,11 +24,11 @@ Gebouwd op 26 december 2026 in een sessie ZONDER ROM. Getest met de echte `main.
 - [x] **RecompLauncher** volgens github.com/elripalda/RecompLauncher (`docs/DEVELOPERS.md`, `docs/ADD-SUPPORT.md`): instellingen op de spelpagina (sleutels uit `config.json`), foutcodes 20 (ROM) en 22 (videokaart), volledig scherm in Big Picture, logbestand, alles wat het spel schrijft in de datamap. Nieuwe of hernoemde instelling? Werk `recomplauncher.json` bij en draai `tools/check_manifest.py`.
 
 Nog te doen, alles met ROM:
-- [ ] **Free Play** controleren. Gebouwd volgens MAME (`term2`): DIP `0x40` aan en `0x38` helemaal uit, samen `0xDFC3`; zie `EngineLoop::ApplyInput`. `dev/fp.py` en `engine_test` toetsen het. Onbekend: of het spel een wijziging meteen overneemt of pas na "Spel herstarten".
-- [ ] `engine_test` volledig draaien.
-- [ ] Nieuwe menu en trillen (`eng.recoil`) bekijken in de Windows-exe met lopend spel.
-- [ ] Alle levels opnieuw nalopen, daarna 1.2.0 definitief verpakken met `tools/package.sh`.
-- [ ] Schermafbeeldingen van het spel zelf voor `screenshots/` en `README.md`.
+- [x] **Free Play** werkt (`dev/fp.py`: 0 zonder, 100 met; beeld toont FREE PLAY). Gebouwd volgens MAME (`term2`): DIP `0x40` aan en `0x38` helemaal uit, samen `0xDFC3`; zie `EngineLoop::ApplyInput`. `dev/fp.py` en `engine_test` toetsen het. Onbekend: of het spel een wijziging meteen overneemt of pas na "Spel herstarten".
+- [x] `engine_test` met ROM: alles geslaagd (1.2.1).
+- [x] Menu en cheats in de Windows-exe met lopend spel (Wine). Trillen is daar niet te voelen.
+- [ ] Levels 2, 4 en 6 opnieuw nalopen; 1, 3, 5 en 7 zijn ruim een halve minuut gespeeld op 16:9.
+- [x] Schermafbeeldingen in `screenshots/`.
 
 ## Bouwen
 - Windows: CMake + Visual Studio, zie `README.md` (deze route is nog niet getest). Linux/WSL: `bash tools/package.sh 1.2.0` maakt de deelbare zip, met een map van `t2recomp` als tweede argument de prive-versie.
@@ -39,4 +39,5 @@ Nog te doen, alles met ROM:
 - `mkt.sh && ./engine_test roms`: eindtest.
 - `scan <roms> <level> <tikken> <elke> <uitvoer> [1=16:9 2=21:9] [2 spelers] [schieten vanaf]`: speelt zelf en tekent het brede beeld. `MAD=1` richt op vijanden, `DUMP=<tik>` toont de spritelijst. Daarna `sht.py` (overzichtsblad) en `seam.py` (zoekt harde randen).
 - `hl_rec roms 5000 eq5.txt [interp]` met `CMOS=<nvram.bin van een eerdere start>`: gerecompileerd en interpreter moeten dezelfde hash geven.
+- `fp.py` en `tcore.py` vragen een `nv.bin` in de werkmap: kopieer de `nvram.bin` van een eerdere start.
 - `ld.sh <start> <eind>` disassembleert, `tcore.py` stuurt de machine vanuit Python, `run/shot.sh` maakt schermafbeeldingen van de Windows-exe (vraagt Wine, Xvfb, vkd3d-proton en DXVK in `run/`).

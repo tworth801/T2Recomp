@@ -6,13 +6,24 @@
 
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
+![Battlefield 2029 in widescreen](screenshots/battlefield.jpg)
+
 **How to play:** unzip, put `term2.zip` next to `T2Recomp.exe`, start it and press `1`, or Start on a controller.
 
-**Contents:** [Download](#download) · [Features](#features) · [Installing](#installing) · [RecompLauncher](#recomplauncher) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems) · [Building from source](#building-from-source) · [Nederlandse handleiding](LEESMIJ.md)
+**Contents:** [Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Installing](#installing) · [RecompLauncher](#recomplauncher) · [Controls](#controls) · [FAQ: the F1 menu](#faq-the-f1-menu) · [FAQ: problems](#faq-problems) · [Building from source](#building-from-source) · [Nederlandse handleiding](LEESMIJ.md)
 
 ## Download
 
 Download the zip from the [latest release](https://github.com/tworth801/T2Recomp/releases/latest). What changed is in [CHANGELOG.md](CHANGELOG.md).
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Level 1: the battlefield](screenshots/battlefield.jpg) | ![Level 3: John Connor's truck](screenshots/truck.jpg) |
+| ![Level 5: Cyberdyne](screenshots/cyberdyne.jpg) | ![Level 7: the steel mill](screenshots/steel-mill.jpg) |
+
+Widescreen 16:9 with the *Ultra modern* preset.
 
 ## Features
 
@@ -208,4 +219,4 @@ Both versions gave the same picture and memory on all 25,000 frames compared, ac
 
 *Terminator 2: Judgment Day* and its program, graphics and sound belong to their owners. This is an unofficial project, not made or endorsed by them. The program icon is original artwork.
 
-The program's own code is under the [BSD 3-Clause license](LICENSE). The processor core and the behaviour of the arcade board are based on [MAME](https://github.com/mamedev/mame). This program also uses SDL 3, Dear ImGui, ymfm, miniz, JSON for Modern C++ and SDL_GameControllerDB. See [THIRD_PARTY.md](THIRD_PARTY.md).
+The program's own code is under the [BSD 3-Clause license](LICENSE). That does not cover the game itself or the pictures of it in `screenshots`. The processor core and the behaviour of the arcade board are based on [MAME](https://github.com/mamedev/mame). This program also uses SDL 3, Dear ImGui, ymfm, miniz, JSON for Modern C++ and SDL_GameControllerDB. See [THIRD_PARTY.md](THIRD_PARTY.md).
