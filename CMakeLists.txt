@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(T2Recomp VERSION 1.2.0 LANGUAGES C CXX)
+project(T2Recomp VERSION 1.2.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)          # std::expected is C++23; everything else is C++20
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -54,7 +54,7 @@ if(T2_BUILD_APP)
     third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
     third_party/imgui/imgui_impl_sdl3.cpp third_party/imgui/imgui_impl_dx12.cpp)
   target_include_directories(T2Recomp PRIVATE src/app third_party/imgui third_party/dxc generated_shaders)
-  target_compile_definitions(T2Recomp PRIVATE IMGUI_DISABLE_DEMO_WINDOWS T2_VERSION="${PROJECT_VERSION}" UNICODE _UNICODE)
+  target_compile_definitions(T2Recomp PRIVATE IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS T2_VERSION="${PROJECT_VERSION}" UNICODE _UNICODE)
   add_custom_command(TARGET T2Recomp POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/third_party/gamecontrollerdb/gamecontrollerdb.txt $<TARGET_FILE_DIR:T2Recomp>)
   if(MINGW)
     target_compile_definitions(T2Recomp PRIVATE WIDL_EXPLICIT_AGGREGATE_RETURNS)

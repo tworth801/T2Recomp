@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1
+
+- Removed unused code of the menu library that used the Windows clipboard directly and could open files. Some virus scanners may react to such code. The game itself has not changed.
+
+To update, replace the files of 1.2.0 with the ones from the zip below. Your settings and scores stay as they are.
+
+**You need your own `term2.zip` (revision LA4).** No game files are included. New here? See [how to play](https://github.com/tworth801/T2Recomp#readme) and [everything in 1.2.0](https://github.com/tworth801/T2Recomp/releases/tag/v1.2.0).
+
 ## 1.2.0
 
 The first public release of T2 Recomp: the 1991 Midway arcade game *Terminator 2: Judgment Day* as a native Windows program.
