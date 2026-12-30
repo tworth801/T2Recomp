@@ -23,7 +23,7 @@ public:
 	const Frame* Current() const { return cur_.get(); }
 	static constexpr float Lerp(float a,float b,float t){ return a+(b-a)*t; }
 private:
-	FramePtr prev_,cur_; std::vector<int> match_; struct RowEnd{int blit,pitch;uint8_t sides;}; std::vector<RowEnd> ends_; int hudHold_=0; uint16_t backdrop_=0; std::vector<SpriteInstance> out_;
+	FramePtr prev_,cur_; std::vector<int> match_; struct RowEnd{int blit,pitch,back;uint8_t sides;}; std::vector<RowEnd> ends_; int hudHold_=0; uint16_t backdrop_=0; std::vector<SpriteInstance> out_;
 	void Match(); void FindRowEnds();
 };
 }

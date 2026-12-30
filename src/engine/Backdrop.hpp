@@ -3,7 +3,8 @@
 // Most scenery is built from repeating tiles, but a few layers stop exactly at the 4:3 edge: the horizon
 // is only four tiles wide, and every level starts with its first tile at the left edge of the screen.
 // Those rows are continued with the same tile at the same pitch, so the pattern simply runs on.
-// Nothing is ever mirrored: that would show signs and texts backwards.
+// Nothing is mirrored, because that would show signs and texts backwards. The one exception is a tile that the
+// game itself lays down alternately plain and mirrored (field 'back'): that rhythm is then kept.
 //
 // The table was measured by playing all seven levels and logging where each row ends. A side is only
 // listed when the row never ends in view on that side, so a continuation can not pop in or out.
@@ -13,7 +14,7 @@
 #include <cstdlib>
 namespace t2 {
 enum : uint8_t { High=1, Low=2, Both=3 };           // High x = left on screen (the tube is seen through a mirror)
-struct BackdropTile { uint32_t gfx; int16_t rowbytes,height,pitch; uint8_t sides; uint32_t with=0; uint16_t pal=0; };   // with: only in scenes that also show this image; pal: only with this palette
+struct BackdropTile { uint32_t gfx; int16_t rowbytes,height,pitch; uint8_t sides; uint32_t with=0; uint16_t pal=0; int16_t back=0; };   // with: only in scenes that also show this image; pal: only with this palette; back: see above, pitch seen from a mirrored tile
 inline constexpr BackdropTile Backdrops[]={
 	// battlefield (levels 1 and 3)
 	{0x14336c,100,26,100,Both},{0x133704,252,28,251,High},{0x1236c8,252,38,252,High},{0x11ee40,144,13,143,High},{0x112b08,144,4,144,High},
@@ -23,8 +24,9 @@ inline constexpr BackdropTile Backdrops[]={
 	{0x163c1c,-128,38,128,Both},{0x16579c,128,26,128,Both},{0x16411c,128,45,128,Both},{0x16299c,128,46,128,Both},
 	// Skynet: the arrival at the end of level 3 (own palettes, standing still), then level 4
 	{0x30ff64,80,12,80,Both,0,0x8000},{0x319634,100,18,97,Both,0,0x8000},{0x30a1f8,252,65,252,Both,0,0x8100},{0x3182e4,128,33,256,Both,0,0x8600},{0x30ef64,128,32,256,Both,0,0x8600},
-	{0x30e1f4,80,19,79,Both},{0x30e7e4,80,7,80,Both},{0x30ea14,80,17,80,Both},{0x310324,80,7,80,Both},{0x310554,88,15,88,Both},{0x30ff64,80,12,80,High},{0x30a1f8,252,65,252,High},{0x319634,100,18,97,High},
+	{0x30e1f4,80,19,79,Both},{0x30e7e4,80,7,80,Both},{0x30ea14,80,17,80,Both},{0x310324,80,7,80,Both},{0x310554,88,15,88,Both},{0x30ff64,80,12,80,High},{0x30a1f8,252,65,252,Both,0,0,252},{0x319634,100,18,97,Both},
 	{0x3182e4,128,33,256,High},{0x30ef64,128,32,256,High},          // two mountain tiles that alternate
+	{0x32bd70,32,97,32,Low,0x34b634},{0x32c990,32,20,32,Low,0x34b634,0,28},{0x3f1e28,32,11,32,Low,0x34b634,0,28},   // wall beside the last door, its top edge whole and shot to pieces
 	// Cyberdyne (level 5)
 	{0x389a50,156,47,156,High},{0x3899b4,156,48,156,High},{0x51250c,156,24,156,High},{0x5125a8,156,23,156,High},{0x513310,-156,24,156,High},
 	{0x38948c,132,10,132,High},{0x385dc4,132,12,132,High},{0x3863f4,132,18,132,High},{0x388934,132,22,132,High},{0x38b6f4,132,27,127,High},

@@ -17,7 +17,7 @@ void SceneBuilder::FindRowEnds(){
 			if((p.t->sides&High)&&end>=map::PlayfieldW-20&&x0+p.t->pitch>=end-12) s|=High;
 			if((p.t->sides&Low)&&start<=24&&x1-p.t->pitch<=start+30) s|=Low;
 		} else { if((p.t->sides&High)&&x1>=map::PlayfieldW-20&&free(x1+6)) s|=High; if((p.t->sides&Low)&&x0<=20&&free(x0-6)) s|=Low; }
-		if(s) ends_.push_back({p.i,p.t->pitch,s}); }
+		if(s) ends_.push_back({p.i,p.t->pitch,p.t->back,s}); }
 	// Background colour: the hardware erases every page to one pen. Bright flashes are made by changing that pen,
 	// so the extra columns have to use it as well. Pictures made of many pens (title screen) leave them black.
 	{ int n=0,k=0; uint16_t pen=0; for(int y=26;y<250;y+=6) for(int x=4;x<396;x+=14){ const uint16_t v=cur_->layer[size_t(y*Frame::MaxW+x)]; if(v&Frame::LayerBelow){ if(!n) pen=v&0xfff; n++; k+=(v&0xfff)==pen; } } backdrop_=n>20&&k*100>=n*97?cur_->pal[pen]:0; }
@@ -50,12 +50,13 @@ std::span<const SpriteInstance> SceneBuilder::Build(float alpha,const GraphicsCo
 		float x=b.x,y=b.y; if(g.interpolation&&match_[i]>=0){const Blit&a=prev_->blits[match_[i]];x=Lerp(a.x,b.x,alpha);y=Lerp(a.y,b.y,alpha);}
 		if(hud){ if(IsHudBar(b)) x+=b.x>=map::PlayfieldW/2?float(margin):-float(margin);
 			else if(hudHold_&&b.y+b.h<=HudPanelRows) x+=b.x>=HudPanel1?float(margin):b.x+b.w<=HudPanel2?-float(margin):0; }   // digits being updated
-		auto emit=[&](float at){ out_.push_back({at,y,float(b.w),float(b.h),b.gfx,b.rowbytes,b.pal,(b.cmd&31u)|uint32_t(b.color)<<16|FadeBits(b),-1,float(b.w),float(b.h),0.f}); };
+		auto emit=[&](float at,uint32_t flip=0){ out_.push_back({at,y,float(b.w),float(b.h),b.gfx,b.rowbytes,b.pal,((b.cmd^flip)&31u)|uint32_t(b.color)<<16|FadeBits(b),-1,float(b.w),float(b.h),0.f}); };
 		emit(x); while(e<ends_.size()&&ends_[e].blit<int(i)) e++;
 		if(margin&&g.edgeFill&&e<ends_.size()&&ends_[e].blit==int(i)){ const auto&q=ends_[e]; const float p=float(q.pitch);
 			// A tile cropped at the far side has lost columns there, never at the end that is continued.
 			if(q.sides&High) for(float at=x+float(b.w)-float(std::abs(b.rowbytes))+p;at<float(map::PlayfieldW+margin+4);at+=p){ if(b.w==std::abs(b.rowbytes)) emit(at); else break; }
-			if(q.sides&Low)  for(float at=x-p;at+float(b.w)>-float(margin);at-=p){ if(b.w==std::abs(b.rowbytes)) emit(at); else break; } } }
+			if(q.back){ bool m=b.cmd&16; for(float at=x-(m?float(q.back):p);(q.sides&Low)&&b.w==std::abs(b.rowbytes)&&at+float(b.w)>-float(margin);at-=m?float(q.back):p){ m=!m; emit(at,m==bool(b.cmd&16)?0:16); } }
+			else if(q.sides&Low)  for(float at=x-p;at+float(b.w)>-float(margin);at-=p){ if(b.w==std::abs(b.rowbytes)) emit(at); else break; } } }
 	return out_;
 }
 }
