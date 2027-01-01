@@ -12,9 +12,9 @@
 #include <functional>
 #include <mutex>
 using namespace t2; namespace fs=std::filesystem;
-struct Args { fs::path rom,data; bool windowed=false,fullscreen=false; std::string preset,aspect; int stage=0; int testFrames=0,testMenu=0; fs::path shot; };
+struct Args { fs::path rom,data; bool windowed=false,fullscreen=false; std::string preset,aspect,card; int stage=0; int testFrames=0,testMenu=0; fs::path shot; };
 static Args Parse(int c,char**v){ Args a; auto next=[&](int&i){return i+1<c?std::string(v[++i]):std::string();}; auto u8=[](const std::string&s){return fs::path(std::u8string(s.begin(),s.end()));};
-	for(int i=1;i<c;i++){const std::string s=v[i]; if(s=="--rom")a.rom=u8(next(i));else if(s=="--data")a.data=u8(next(i));else if(s=="--windowed")a.windowed=true;else if(s=="--fullscreen")a.fullscreen=true;else if(s=="--preset")a.preset=next(i);else if(s=="--aspect")a.aspect=next(i);else if(s=="--stage")a.stage=std::atoi(next(i).c_str());else if(s=="--test-ticks")a.testFrames=std::atoi(next(i).c_str());else if(s=="--test-menu")a.testMenu=std::atoi(next(i).c_str());else if(s=="--test-shot")a.shot=u8(next(i));else if(s[0]!='-')a.rom=u8(s);} return a; }
+	for(int i=1;i<c;i++){const std::string s=v[i]; if(s=="--rom")a.rom=u8(next(i));else if(s=="--data")a.data=u8(next(i));else if(s=="--windowed")a.windowed=true;else if(s=="--fullscreen")a.fullscreen=true;else if(s=="--preset")a.preset=next(i);else if(s=="--aspect")a.aspect=next(i);else if(s=="--card")a.card=next(i);else if(s=="--stage")a.stage=std::atoi(next(i).c_str());else if(s=="--test-ticks")a.testFrames=std::atoi(next(i).c_str());else if(s=="--test-menu")a.testMenu=std::atoi(next(i).c_str());else if(s=="--test-shot")a.shot=u8(next(i));else if(s[0]!='-')a.rom=u8(s);} return a; }
 static std::string U8(const fs::path&p){auto s=p.u8string();return {s.begin(),s.end()};}
 static fs::path FindRom(const Args&a,const fs::path& base,const fs::path& data){ std::error_code ec; if(!a.rom.empty())return a.rom; for(auto&d:{data,base,base/"roms"})for(const char*n:{"term2.zip","term2"})if(fs::exists(d/n,ec))return d/n; return {}; }
 // Mean brightness 0..1 of what the player is about to see; drives the anti-flash guard.
@@ -43,7 +43,7 @@ int main(int argc,char**argv){
 	SDL_Window* win=SDL_CreateWindow("T2 Recomp",1280,720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY|(cfg.input.fullscreen?SDL_WINDOW_FULLSCREEN:0));if(!win)return fail(ExitGraphics,SDL_GetError()); SDL_HideCursor();
 	IMGUI_CHECKVERSION();ImGui::CreateContext();auto&io=ImGui::GetIO();io.IniFilename=nullptr;io.ConfigFlags|=ImGuiConfigFlags_NoMouseCursorChange;LoadFonts();ApplyStyle(SDL_GetWindowDisplayScale(win));ImGui_ImplSDL3_InitForD3D(win);ImGui_ImplSDL3_SetGamepadMode(ImGui_ImplSDL3_GamepadMode_AutoAll);
 	auto hw=std::make_unique<YUnit>(rs);const std::vector<uint8_t> gfxRom=hw->gfx;std::unique_ptr<Renderer> r;int W,H;SDL_GetWindowSizeInPixels(win,&W,&H);
-	try{r=std::make_unique<Renderer>(SDL_GetPointerProperty(SDL_GetWindowProperties(win),SDL_PROP_WINDOW_WIN32_HWND_POINTER,nullptr),W,H,gfxRom,base,data);}catch(const std::exception&e){return fail(ExitGraphics,e.what());}
+	try{r=std::make_unique<Renderer>(SDL_GetPointerProperty(SDL_GetWindowProperties(win),SDL_PROP_WINDOW_WIN32_HWND_POINTER,nullptr),W,H,gfxRom,base,data,args.card.empty()?cfg.game.graphicsCard:args.card);}catch(const std::exception&e){return fail(ExitGraphics,e.what());}
 	SDL_Log("window %dx%d, full screen %d, vsync %d, limit %d, aspect %d, glow %d, render scale %.2f, hdr %d",W,H,cfg.input.fullscreen,cfg.gfx.vsync,cfg.gfx.fpsLimit,int(cfg.gfx.aspect),cfg.gfx.bloom,double(cfg.gfx.renderScale),int(cfg.gfx.hdr));
 	const SDL_AudioSpec spec{SDL_AUDIO_F32,2,55930};SDL_AudioStream* au=SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,&spec,nullptr,nullptr);if(au)SDL_ResumeAudioStreamDevice(au);
 	EngineLoop eng(std::move(hw),data/"nvram.bin");eng.SetGraphics(cfg.gfx);eng.SetFreePlay(cfg.game.freePlay);eng.Start();if(args.stage)eng.JumpToStage(std::clamp(args.stage,1,7));

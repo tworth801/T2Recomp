@@ -39,6 +39,8 @@ De eerste controller speelt speler 1, naast de muis; de tweede speelt speler 2. 
 
 **Eigen muziek.** Zet je eigen mp3-, flac- of wav-bestanden in `music/genesis` of `music/soundtrack` en kies F1 > Geluid > *Soundtrack*. Bestanden met bijvoorbeeld `level 1`, `title` of `ending` in de naam vinden zelf hun plek; de rest vult de levels op volgorde. Per level kun je ook zelf een bestand kiezen. Zonder bestand hoor je de arcademuziek. Er zit geen muziek bij.
 
+**Meer dan één videokaart.** Het spel neemt de snelste die werkt. Zelf kiezen kan met F1 > Beeld > *Videokaart*; start het spel daarna opnieuw.
+
 De eerste start duurt een paar seconden langer: het programma kalibreert dan de lightguns van de kast. Scores en credits staan in `nvram.bin`, instellingen in `config.json`.
 
 **HD-sprites.** F1 > Beeld > *Exporteer sprites in beeld* maakt sjablonen in `hd_export`. Vergroot ze (4x bijvoorbeeld), bewaar ze als DDS (BC7) onder dezelfde naam in `hd` en herstart. Een vervangen sprite houdt vaste kleuren en doet dus niet mee met paletfades.

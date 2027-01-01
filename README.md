@@ -81,6 +81,7 @@ You can use the same options yourself, for example in a shortcut:
 | `--fullscreen`, `--windowed` | For this start only |
 | `--preset purist`, `--preset modern` | Start with this picture preset |
 | `--aspect 4:3`, `16:9` or `21:9` | Start with this picture shape |
+| `--card "name"` | Use this graphics card, with the name as it is in the log |
 | `--stage 1` to `7` | Start in this level |
 
 Without them, everything is in the same folder as `T2Recomp.exe`. The program never goes online and does not update itself.
@@ -131,6 +132,7 @@ Cheats are off again every time you start the program.
 | --- | --- |
 | **Purist 1991** / **Ultra modern** | The original picture, or all improvements at once. |
 | **Aspect ratio** | 4:3 (original), 16:9 or 21:9. Widescreen shows more of the level. |
+| **Graphics card** | Only shown when your computer has more than one. Automatic takes the fastest one that works. Start the program again after changing it. |
 | **Shoot in the extra edges** | Also hit what is in the extra picture. This makes the game a little easier. |
 | **Smooth motion** | Extra steps between the game's own pictures. Costs 18 ms of picture delay; your crosshair always follows at once. |
 | **Sprite scaling** | Blocks (original), sharp or smooth. |
@@ -196,7 +198,7 @@ Most controllers work right away, also when you connect them while playing. For 
 Check that VSync is on, or lower *Render scale* in F1 > Picture.
 
 **It says the graphics card stopped responding.**
-Install the newest graphics driver and start the game again. If it happens again, press F2 for the simplest picture, and send the log: the second time it holds more details.
+Install the newest graphics driver and start the game again. If your computer has two graphics cards, try the other one in F1 > Picture. If it happens again, press F2 for the simplest picture, and send the log: the second time it holds more details.
 
 **Something goes wrong. What do you need to know?**
 Open an [issue](https://github.com/tworth801/T2Recomp/issues) and add `logs/T2Recomp.log`. It holds the version, your graphics card and driver, controller names and the error, and possibly the path of your ROM file.

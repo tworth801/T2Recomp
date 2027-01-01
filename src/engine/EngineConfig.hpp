@@ -116,8 +116,8 @@ struct InputConfig {
 };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(InputConfig, twoMice, volume, mute, fullscreen, padPlayer, padSpeed, deadZone, rumble, binds, guns, wii, outputs)
 
-struct GameConfig { bool freePlay=true; bool dutch=false; bool pauseInMenu=true; };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GameConfig, freePlay, dutch, pauseInMenu)
+struct GameConfig { bool freePlay=true; bool dutch=false; bool pauseInMenu=true; std::string graphicsCard; };   // graphicsCard: name, empty = automatic. Not with the picture settings, so a preset does not change it
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GameConfig, freePlay, dutch, pauseInMenu, graphicsCard)
 
 // The player's own music instead of the music of the arcade board. Effects and speech always stay.
 enum class MusicSource { Arcade, Genesis, Soundtrack };

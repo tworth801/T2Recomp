@@ -56,7 +56,7 @@ static constexpr int Frames=2, Buffers=3; static constexpr UINT SrvUi=8, SrvUiCo
 static constexpr DXGI_FORMAT SceneFmt=DXGI_FORMAT_R16G16B16A16_FLOAT, UiFmt=DXGI_FORMAT_R8G8B8A8_UNORM;
 
 struct Renderer::Impl {
-	HWND hwnd{}; int w=0,h=0; fs::path base,data; ComPtr<IDXGIFactory5> fac; ComPtr<ID3D12Device> dev; ComPtr<ID3D12CommandQueue> q; ComPtr<IDXGISwapChain3> sc; HANDLE wait{}; bool tearing=false; std::string adapter;
+	HWND hwnd{}; int w=0,h=0; fs::path base,data; ComPtr<IDXGIFactory5> fac; ComPtr<ID3D12Device> dev; ComPtr<ID3D12CommandQueue> q; ComPtr<IDXGISwapChain3> sc; HANDLE wait{}; bool tearing=false; std::string adapter; std::vector<std::string> cards;
 	ComPtr<ID3D12DescriptorHeap> rtv,srv; UINT rtvSz=0,srvSz=0; ComPtr<ID3D12Resource> back[Buffers],scene,ui,bezel,rom,glow; int sceneW=0,sceneH=0; ComPtr<ID3D12CommandAllocator> alloc[Frames]; ComPtr<ID3D12GraphicsCommandList> cl; ComPtr<ID3D12Fence> fence; UINT64 fv=0,fr[Frames]{}; HANDLE ev{}; int cur=0;
 	ComPtr<ID3D12Resource> up[Frames]; uint8_t* map[Frames]{}; // constants | sprites | palette | layer
 	static constexpr size_t OSpr=1024, OPal=OSpr+MaxSprites*sizeof(SpriteInstance), OLay=(OPal+4096*4+255)&~size_t(255), UpSize=OLay+512*256*2;
@@ -91,7 +91,8 @@ struct Renderer::Impl {
 			ComPtr<IDXGISwapChain1> a; Hr(fac->CreateSwapChainForHwnd(q.Get(),hwnd,&s,nullptr,nullptr,&a),"Swapchain"); Hr(a.As(&sc),"Swapchain3"); fac->MakeWindowAssociation(hwnd,DXGI_MWA_NO_ALT_ENTER); sc->SetMaximumFrameLatency(1); wait=sc->GetFrameLatencyWaitableObject(); }
 		else Hr(sc->ResizeBuffers(Buffers,UINT(w),UINT(h),Fmt(hdr),flags),"ResizeBuffers");
 		const auto cs=hdr==HdrMode::ScRgb?DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709:hdr==HdrMode::Hdr10?DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020:DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709; sc->SetColorSpace1(cs);
-		hdrOk=false; ComPtr<IDXGIOutput> o; ComPtr<IDXGIOutput6> o6; if(SUCCEEDED(sc->GetContainingOutput(&o))&&SUCCEEDED(o.As(&o6))){DXGI_OUTPUT_DESC1 od{};if(SUCCEEDED(o6->GetDesc1(&od)))hdrOk=od.ColorSpace==DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;}
+		// HDR on the screen this window is on. On many laptops that screen belongs to another card than the one that draws, so ask them all.
+		hdrOk=false; const HMONITOR mon=MonitorFromWindow(hwnd,MONITOR_DEFAULTTONEAREST); ComPtr<IDXGIAdapter1> a; for(UINT i=0;SUCCEEDED(fac->EnumAdapters1(i,a.ReleaseAndGetAddressOf()));i++){ ComPtr<IDXGIOutput> o; for(UINT k=0;SUCCEEDED(a->EnumOutputs(k,o.ReleaseAndGetAddressOf()));k++){ ComPtr<IDXGIOutput6> o6; DXGI_OUTPUT_DESC1 od{}; if(SUCCEEDED(o.As(&o6))&&SUCCEEDED(o6->GetDesc1(&od))&&od.Monitor==mon)hdrOk=od.ColorSpace==DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020; } }
 		for(int i=0;i<Buffers;i++){Hr(sc->GetBuffer(UINT(i),IID_PPV_ARGS(&back[i])),"Backbuffer");dev->CreateRenderTargetView(back[i].Get(),nullptr,Rtv(i));}
 		ui=Target(w,h,UiFmt); dev->CreateRenderTargetView(ui.Get(),nullptr,Rtv(Buffers+1)); dev->CreateShaderResourceView(ui.Get(),nullptr,SrvC(1));
 	}
@@ -122,27 +123,43 @@ struct Renderer::Impl {
 		Immediate([&]{for(UINT i=0;i<mips;i++){D3D12_TEXTURE_COPY_LOCATION a{},b{};a.pResource=out.Get();a.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;a.SubresourceIndex=i;b.pResource=ub.Get();b.Type=D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;b.PlacedFootprint=fp[i];cl->CopyTextureRegion(&a,0,0,0,&b,nullptr);} Barrier(out.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);});
 		dev->CreateShaderResourceView(out.Get(),nullptr,SrvC(slot)); return true;
 	}
+	// ---- choosing a card: everything that can show that one is not suitable. Throws; Drop() then cleans up for the next.
+	void Start(IDXGIAdapter1* a){
+		if(FAILED(D3D12CreateDevice(a,D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&dev))))throw std::runtime_error(tr("no DirectX 12 support","ondersteunt DirectX 12 niet"));
+		D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_0}; if(FAILED(dev->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof sm))||sm.HighestShaderModel<D3D_SHADER_MODEL_6_0)throw std::runtime_error(tr("The graphics card or driver does not support Shader Model 6.0","De videokaart of driver ondersteunt Shader Model 6.0 niet"));
+		D3D12_COMMAND_QUEUE_DESC qd{};qd.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;Hr(dev->CreateCommandQueue(&qd,IID_PPV_ARGS(&q)),"Command queue"); Hr(dev->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&fence)),"Fence");fv=0;if(!ev)ev=CreateEventW(nullptr,FALSE,FALSE,nullptr);
+		D3D12_DESCRIPTOR_HEAP_DESC hd{};hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_RTV;hd.NumDescriptors=Buffers+3;Hr(dev->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&rtv)),"RTV heap"); hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;hd.NumDescriptors=SrvHd+SrvHdMax;hd.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;Hr(dev->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&srv)),"SRV heap");
+		rtvSz=dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);srvSz=dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+		{D3D12_SHADER_RESOURCE_VIEW_DESC n{};n.Format=UiFmt;n.ViewDimension=D3D12_SRV_DIMENSION_TEXTURE2D;n.Shader4ComponentMapping=D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;n.Texture2D.MipLevels=1;for(UINT i=0;i<SrvHd+SrvHdMax;i++)dev->CreateShaderResourceView(nullptr,&n,SrvC(i));}
+		for(int i=0;i<Frames;i++){Hr(dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&alloc[i])),"Allocator");up[i]=Buffer(UpSize,D3D12_HEAP_TYPE_UPLOAD,D3D12_RESOURCE_STATE_GENERIC_READ);Hr(up[i]->Map(0,nullptr,reinterpret_cast<void**>(&map[i])),"Buffer");}
+		Hr(dev->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,alloc[0].Get(),nullptr,IID_PPV_ARGS(&cl)),"Command list");cl->Close(); MakePipelines(Embedded()); MakeSwapchain();
+	}
+	void Drop(){
+		if(wait){CloseHandle(wait);wait=nullptr;} for(auto&b:back)b.Reset(); ui.Reset();scene.Reset();glow.Reset(); sc.Reset(); for(int i=0;i<Frames;i++){up[i].Reset();map[i]=nullptr;alloc[i].Reset();fr[i]=0;}
+		cl.Reset();rs.Reset();pSpr.Reset();pBelow.Reset();pAbove.Reset();pGlow.Reset();for(auto&p:pPost)p.Reset(); rtv.Reset();srv.Reset();fence.Reset();q.Reset();dev.Reset();
+	}
 };
 static uint64_t HdKey(uint32_t g,int w,int h){return uint64_t(g)<<32|uint64_t(w&0xffff)<<16|uint64_t(h&0xffff);}
 
-Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::path base,fs::path data):d(std::make_unique<Impl>()){
+Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::path base,fs::path data,const std::string& card):d(std::make_unique<Impl>()){
 	auto&x=*d;x.hwnd=static_cast<HWND>(wnd);x.w=std::max(w,16);x.h=std::max(h,16);x.base=std::move(base);x.data=std::move(data);
 #ifndef NDEBUG
 	{ComPtr<ID3D12Debug> g;if(SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&g))))g->EnableDebugLayer();}
 #endif
 	{ std::error_code ec; if(fs::exists(x.Marker(),ec)){ fs::remove(x.Marker(),ec); ComPtr<ID3D12DeviceRemovedExtendedDataSettings> s; const bool ok=SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&s))); if(ok){s->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);s->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);} SDL_Log("the last run lost the graphics card; extra tracking %s",ok?"on":"not available"); } }   // costs a little speed, so only after trouble
 	Hr(CreateDXGIFactory2(0,IID_PPV_ARGS(&x.fac)),"DXGI factory"); BOOL t=FALSE; if(SUCCEEDED(x.fac->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING,&t,sizeof t)))x.tearing=t;
-	ComPtr<IDXGIFactory6> f6; x.fac.As(&f6); ComPtr<IDXGIAdapter1> a;
-	for(UINT i=0;!x.dev;i++){ HRESULT r=f6?f6->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,IID_PPV_ARGS(&a)):x.fac->EnumAdapters1(i,&a); if(FAILED(r))break; if(SUCCEEDED(D3D12CreateDevice(a.Get(),D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&x.dev)))){DXGI_ADAPTER_DESC1 ad{};a->GetDesc1(&ad);char n[256]{};WideCharToMultiByte(CP_UTF8,0,ad.Description,-1,n,255,nullptr,nullptr);x.adapter=n; LARGE_INTEGER dv{}; a->CheckInterfaceSupport(__uuidof(IDXGIDevice),&dv); SDL_Log("graphics card: %s, id %04x:%04x, driver %d.%d.%d.%d, memory %llu MB own + %llu MB shared",n,ad.VendorId,ad.DeviceId,int(HIWORD(dv.HighPart)),int(LOWORD(dv.HighPart)),int(HIWORD(dv.LowPart)),int(LOWORD(dv.LowPart)),(unsigned long long)(ad.DedicatedVideoMemory>>20),(unsigned long long)(ad.SharedSystemMemory>>20));} a.Reset(); }
-	if(!x.dev)throw std::runtime_error(tr("No DirectX 12 graphics card found","Geen DirectX 12-videokaart gevonden"));
-	D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_0}; if(FAILED(x.dev->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof sm))||sm.HighestShaderModel<D3D_SHADER_MODEL_6_0)throw std::runtime_error(tr("The graphics card or driver does not support Shader Model 6.0","De videokaart of driver ondersteunt Shader Model 6.0 niet"));
-	D3D12_COMMAND_QUEUE_DESC qd{};qd.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;Hr(x.dev->CreateCommandQueue(&qd,IID_PPV_ARGS(&x.q)),"Command queue"); Hr(x.dev->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&x.fence)),"Fence");x.ev=CreateEventW(nullptr,FALSE,FALSE,nullptr);
-	D3D12_DESCRIPTOR_HEAP_DESC hd{};hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_RTV;hd.NumDescriptors=Buffers+3;Hr(x.dev->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&x.rtv)),"RTV heap"); hd.Type=D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;hd.NumDescriptors=SrvHd+SrvHdMax;hd.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;Hr(x.dev->CreateDescriptorHeap(&hd,IID_PPV_ARGS(&x.srv)),"SRV heap");
-	x.rtvSz=x.dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);x.srvSz=x.dev->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-	{D3D12_SHADER_RESOURCE_VIEW_DESC n{};n.Format=UiFmt;n.ViewDimension=D3D12_SRV_DIMENSION_TEXTURE2D;n.Shader4ComponentMapping=D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;n.Texture2D.MipLevels=1;for(UINT i=0;i<SrvHd+SrvHdMax;i++)x.dev->CreateShaderResourceView(nullptr,&n,x.SrvC(i));}
-	for(int i=0;i<Frames;i++){Hr(x.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&x.alloc[i])),"Allocator");x.up[i]=x.Buffer(Impl::UpSize,D3D12_HEAP_TYPE_UPLOAD,D3D12_RESOURCE_STATE_GENERIC_READ);x.up[i]->Map(0,nullptr,reinterpret_cast<void**>(&x.map[i]));}
-	Hr(x.dev->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,x.alloc[0].Get(),nullptr,IID_PPV_ARGS(&x.cl)),"Command list");x.cl->Close();
-	x.MakePipelines(x.Embedded()); x.MakeSwapchain(); x.glow=x.Target(228,128,SceneFmt);x.dev->CreateRenderTargetView(x.glow.Get(),nullptr,x.Rtv(Buffers+2));x.dev->CreateShaderResourceView(x.glow.Get(),nullptr,x.SrvC(3));
+	// Every card in the computer, the fastest first; the one the player chose goes before all others and Windows' own software drawing comes last.
+	// A card only counts when everything works up to and including the window. Otherwise the next one gets its turn.
+	struct Card{ComPtr<IDXGIAdapter1> a;std::string name;bool soft;}; std::vector<Card> list; ComPtr<IDXGIFactory6> f6; x.fac.As(&f6);
+	for(UINT i=0;i<16;i++){ ComPtr<IDXGIAdapter1> a; if(FAILED(f6?f6->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,IID_PPV_ARGS(&a)):x.fac->EnumAdapters1(i,&a)))break;
+		DXGI_ADAPTER_DESC1 ad{}; a->GetDesc1(&ad); char n[256]{}; WideCharToMultiByte(CP_UTF8,0,ad.Description,-1,n,255,nullptr,nullptr); const bool soft=ad.Flags&DXGI_ADAPTER_FLAG_SOFTWARE; LARGE_INTEGER dv{}; a->CheckInterfaceSupport(__uuidof(IDXGIDevice),&dv); ComPtr<IDXGIOutput> o; const bool screen=SUCCEEDED(a->EnumOutputs(0,&o));
+		SDL_Log("graphics card %u: %s, id %04x:%04x, driver %d.%d.%d.%d, memory %llu MB own + %llu MB shared, screen %s%s",i+1,n,ad.VendorId,ad.DeviceId,int(HIWORD(dv.HighPart)),int(LOWORD(dv.HighPart)),int(HIWORD(dv.LowPart)),int(LOWORD(dv.LowPart)),(unsigned long long)(ad.DedicatedVideoMemory>>20),(unsigned long long)(ad.SharedSystemMemory>>20),screen?"yes":"no",soft?", software":"");
+		if(!soft&&std::ranges::find(x.cards,std::string(n))==x.cards.end())x.cards.push_back(n); list.push_back({a,n,soft}); }
+	std::ranges::stable_sort(list,{},[&](const Card& c){return c.soft?2:!card.empty()&&c.name==card?0:1;});
+	std::string why; bool ready=false;
+	for(auto& c:list){ try{ x.Start(c.a.Get()); x.adapter=c.name; ready=true; SDL_Log("using: %s",c.name.c_str()); break; } catch(const std::exception& e){ SDL_Log("not usable: %s: %s",c.name.c_str(),e.what()); if(why.empty()||!c.soft)why+=(why.empty()?"":"\n")+c.name+": "+e.what(); x.Drop(); } }
+	if(!ready)throw std::runtime_error(why.empty()?tr("No DirectX 12 graphics card found","Geen DirectX 12-videokaart gevonden"):why);
+	x.glow=x.Target(228,128,SceneFmt);x.dev->CreateRenderTargetView(x.glow.Get(),nullptr,x.Rtv(Buffers+2));x.dev->CreateShaderResourceView(x.glow.Get(),nullptr,x.SrvC(3));
 	{auto ub=x.Buffer(romData.size(),D3D12_HEAP_TYPE_UPLOAD,D3D12_RESOURCE_STATE_GENERIC_READ);void*m=nullptr;ub->Map(0,nullptr,&m);memcpy(m,romData.data(),romData.size());ub->Unmap(0,nullptr);x.rom=x.Buffer(romData.size(),D3D12_HEAP_TYPE_DEFAULT,D3D12_RESOURCE_STATE_COMMON);x.Immediate([&]{x.Barrier(x.rom.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COPY_DEST);x.cl->CopyBufferRegion(x.rom.Get(),0,ub.Get(),0,romData.size());x.Barrier(x.rom.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);});}
 	std::error_code ec; for(const auto& f:{x.data/"bezel.dds",x.base/"bezel.dds"})if(fs::exists(f,ec)){x.LoadDds(f,2,x.bezel);break;}
 	for(const auto& dir:{x.base/"hd",x.data/"hd"})for(auto&e:fs::directory_iterator(dir,ec)){unsigned g=0;int sw=0,sh=0;if(e.path().extension()==".dds"&&sscanf(e.path().stem().string().c_str(),"%x_%dx%d",&g,&sw,&sh)==3)x.hd[HdKey(g,sw,sh)]={e.path()};}
@@ -154,7 +171,7 @@ Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::pa
 Renderer::~Renderer(){ d->Flush(); ImGui_ImplDX12_Shutdown(); if(d->wait)CloseHandle(d->wait); CloseHandle(d->ev); }
 void Renderer::Resize(int w,int h){ if(w<16||h<16||(w==d->w&&h==d->h))return; d->Flush(); d->w=w;d->h=h; d->MakeSwapchain(); }
 void Renderer::BeginUi(){ ImGui_ImplDX12_NewFrame(); }
-bool Renderer::HdrAvailable()const{return d->hdrOk;} bool Renderer::TearingAvailable()const{return d->tearing;} int Renderer::HdCount()const{return int(d->hd.size());} const std::string& Renderer::AdapterName()const{return d->adapter;}
+bool Renderer::HdrAvailable()const{return d->hdrOk;} bool Renderer::TearingAvailable()const{return d->tearing;} int Renderer::HdCount()const{return int(d->hd.size());} const std::string& Renderer::AdapterName()const{return d->adapter;} const std::vector<std::string>& Renderer::Cards()const{return d->cards;}
 // The game crops sprites at the clip window, which changes both width and start address. Files are therefore
 // named after the uncropped image (start address, row length, height); a cropped blit starts up to
 // rowbytes-w pixels further on.

@@ -67,6 +67,8 @@ static void PictureRows(Rows& m,Config& c,const Renderer& r,UiState& ui){
 		m.Toggle(tr("Energy and score at the screen edge","Energie en score aan de schermrand"),g.hudEdges).sub=true;
 		m.Toggle(tr("Shoot in the extra edges","Schieten in de randen"),g.edgeAim,tr("Hit what is in the extra picture on both sides. The cabinet could not do that; it makes the game a little easier.","Je kunt ook raken wat in de extra beeldranden staat. Dat kon op de kast niet en maakt het spel iets makkelijker.")).sub=true; }
 	auto& fs=m.Toggle(tr("Full screen","Volledig scherm"),c.input.fullscreen,tr("Shortcut: F11 or Alt+Enter.","Sneltoets: F11 of Alt+Enter.")); fs.step=[&ui](int){ui.toggleFullscreen=true;};
+	if(r.Cards().size()>1||!c.game.graphicsCard.empty()){ auto& gc=m.Item(tr("Graphics card","Videokaart"),tr("For computers with more than one. Automatic takes the fastest one that works. Works after you start the program again.","Voor computers met meer dan één kaart. Automatisch neemt de snelste die werkt. Werkt nadat je het programma opnieuw start.")); gc.value=c.game.graphicsCard.empty()?tr("Automatic","Automatisch"):c.game.graphicsCard;
+		gc.step=[&m,&c,&r](int d){ const auto& v=r.Cards(); const int n=int(v.size())+1; int at=0; for(int i=0;i<n-1;i++)if(v[size_t(i)]==c.game.graphicsCard)at=i+1; at=(at+d+n)%n; c.game.graphicsCard=at?v[size_t(at-1)]:""; m.changed=true; }; }
 	m.Toggle(tr("Whole scaling factors only","Alleen hele schaalfactoren"),g.integerScaling);
 	m.Toggle(tr("Lit border (bezel)","Verlichte rand (bezel)"),g.bezel,tr("For your own border, put bezel.dds next to the program.","Eigen rand: zet bezel.dds naast het programma."));
 	m.Head(tr("Motion","Beweging"));
