@@ -1,5 +1,6 @@
 // Renderer - Direct3D 12, flip model, tearing/VRR, scRGB and HDR10.
 #pragma once
+#include "HdSprites.hpp"
 #include "SceneBuilder.hpp"
 #include <array>
 #include <filesystem>
@@ -20,8 +21,8 @@ public:
 	void BeginUi();                                    // starts the ImGui frame for this back end
 	void Render(const RenderInput& in);
 	bool ReloadShaders(std::string& log);              // compiles shaders/*.hlsl with dxcompiler.dll when present
-	void ResolveHd(SpriteInstance& s);                 // fills s.hd/uv* when hd/<gfx>_<rowbytes>x<h>.dds exists
-	int  ExportSprites(const Frame& f);                // writes the current sprites as DDS templates
+	void ResolveHd(SpriteInstance& s);                 // fills s.hd/uv* when there is a hd/<gfx>_<rowbytes>x<h>.dds with this image
+	int  ExportSprites(const Frame& f,std::span<const HdImage> images);   // writes the current sprites as DDS templates, always whole; images: from FindImages
 	bool Screenshot(const std::filesystem::path& bmp);
 	[[nodiscard]] bool HdrAvailable() const; [[nodiscard]] bool TearingAvailable() const; [[nodiscard]] int HdCount() const; [[nodiscard]] const std::string& AdapterName() const;
 	[[nodiscard]] const std::vector<std::string>& Cards() const;   // real graphics cards in this computer

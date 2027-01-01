@@ -50,7 +50,7 @@ std::span<const SpriteInstance> SceneBuilder::Build(float alpha,const GraphicsCo
 		float x=b.x,y=b.y; if(g.interpolation&&match_[i]>=0){const Blit&a=prev_->blits[match_[i]];x=Lerp(a.x,b.x,alpha);y=Lerp(a.y,b.y,alpha);}
 		if(hud){ if(IsHudBar(b)) x+=b.x>=map::PlayfieldW/2?float(margin):-float(margin);
 			else if(hudHold_&&b.y+b.h<=HudPanelRows) x+=b.x>=HudPanel1?float(margin):b.x+b.w<=HudPanel2?-float(margin):0; }   // digits being updated
-		auto emit=[&](float at,uint32_t flip=0){ out_.push_back({at,y,float(b.w),float(b.h),b.gfx,b.rowbytes,b.pal,((b.cmd^flip)&31u)|uint32_t(b.color)<<16|FadeBits(b),-1,float(b.w),float(b.h),0.f}); };
+		auto emit=[&](float at,uint32_t flip=0){ out_.push_back({at,y,float(b.w),float(b.h),b.gfx,b.rowbytes,b.pal,((b.cmd^flip)&31u)|uint32_t(b.color)<<16|FadeBits(b),-1,float(b.w),float(b.h),0.f,0.f}); };
 		emit(x); while(e<ends_.size()&&ends_[e].blit<int(i)) e++;
 		if(margin&&g.edgeFill&&e<ends_.size()&&ends_[e].blit==int(i)){ const auto&q=ends_[e]; const float p=float(q.pitch);
 			// A tile cropped at the far side has lost columns there, never at the end that is continued.

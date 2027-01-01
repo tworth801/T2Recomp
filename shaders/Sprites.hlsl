@@ -1,6 +1,6 @@
 // Replays the Y-Unit blitter list at native output resolution with sub-pixel positions.
 #include "Common.hlsli"
-struct Sprite { float2 pos, size; uint gfx; int rowbytes; uint pal, cmd; int hd; float2 uvSize; float uvX; };
+struct Sprite { float2 pos, size; uint gfx; int rowbytes; uint pal, cmd; int hd; float2 uvSize, uvStart; };
 ByteAddressBuffer        g_gfx     : register(t0);   // 6bpp graphics ROM, one byte per pixel
 StructuredBuffer<Sprite> g_sprites : register(t1);
 StructuredBuffer<uint>   g_palette : register(t2);   // xRGB1555 per entry
@@ -62,8 +62,17 @@ float4 Filtered(Sprite s, float2 uv)
 float4 PSSprite(VSOut i) : SV_Target
 {
 	Sprite s = g_sprites[i.id];
-	if (s.hd >= 0) { float2 uv = (i.uv + float2(s.uvX, 0)) / s.uvSize; if (any(uv < 0) || any(uv > 1)) discard; float4 c = g_hd[NonUniformResourceIndex(s.hd)].Sample(g_linear, uv); return float4(c.rgb * c.a, c.a); }
-	float4 c = Filtered(s, i.uv); if (c.a <= 0) discard;
+	// Replacement picture. Upside down (negative row length) it is read from the starting row back to the top.
+	// Rows the picture does not have show the original.
+	float2 uv = (float2(i.uv.x, s.rowbytes < 0 ? 1 - i.uv.y : i.uv.y) + s.uvStart) / s.uvSize, dx = ddx(uv), dy = ddy(uv); float4 c;
+	if (s.hd >= 0 && all(uv >= 0) && all(uv <= 1))
+	{
+		c = g_hd[NonUniformResourceIndex(s.hd)].SampleGrad(g_linear, uv, dx, dy);
+		if (s.cmd & 8) c.rgb = Pen(PenOf(s.pal | ((s.cmd >> 16) & 255)));   // drawn in one colour, like the flash of a hit
+		c.rgb *= c.a;
+	}
+	else c = Filtered(s, i.uv);
+	if (c.a <= 0) discard;
 	// Pictures that stop at the old 4:3 edge fade out on that side (bits 8/9). uv is mirrored for flipped blits.
 	if (s.cmd & 0x300) { float x = (s.cmd & 0x10) ? s.size.x - i.uv.x : i.uv.x; if (s.cmd & 0x100) c *= smoothstep(0, 28, s.size.x - x); if (s.cmd & 0x200) c *= smoothstep(0, 28, x); }
 	return c;

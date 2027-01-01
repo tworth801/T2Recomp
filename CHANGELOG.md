@@ -16,6 +16,7 @@
 - V-Sync is now on by default. If you already have settings, yours stay as they are: turn it on in F1 > Picture.
 - The glow effect follows the rules of DirectX 12 more strictly. Some drivers may have had trouble with it.
 - Computers with more than one graphics card, such as many laptops: if the first card is not suitable, the game now tries the next one. You can also choose the card yourself in F1 > Picture. HDR is now also recognised when the screen is connected to the other card.
+- HD sprites no longer switch back to the original for a moment. This happened when the game drew an image upside down, as it does with muzzle flashes, or when a part was outside the screen. Your existing files keep working. Exported templates are now always the whole image; some were cut off at the bottom, so export those again for the best result.
 - When the graphics card stops responding, the log now says why. It also holds the driver version and picture settings.
 
 ### Not tested on real hardware yet

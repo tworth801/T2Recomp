@@ -124,7 +124,7 @@ int main(int argc,char**argv){
 		eng.SetOwnMusic(music.Slots());music.Update(eng.musicSlot,halted||ui.service,cfg.input.mute?0:cfg.music.volume,dt);if(!music.problem.empty()){ui.Say(music.problem,t);music.problem.clear();}p2seen=alive&2;
 		auto sp=scene.Build(sn.simStalled?1.f:sn.alpha,cfg.gfx);inst.assign(sp.begin(),sp.end());if(cfg.gfx.hdSprites&&r->HdCount())for(auto&s:inst)r->ResolveHd(s);
 		for(size_t g=0;g<2;g++)muzzle[g]=cfg.gfx.flash==FlashMode::MuzzleOnly&&eng.recoil[g]?1.f:muzzle[g]*std::exp(-dt*28);
-		if(ui.exportSprites&&scene.Current()){ui.exportSprites=false;ui.Say(std::to_string(r->ExportSprites(*scene.Current()))+tr(" sprites written to hd_export"," sprites geschreven naar hd_export"),now());}
+		if(ui.exportSprites&&scene.Current()){ui.exportSprites=false;ui.Say(std::to_string(r->ExportSprites(*scene.Current(),FindImages(rs,gfxRom.size())))+tr(" sprites written to hd_export"," sprites geschreven naar hd_export"),now());}
 		{const auto nav=ImGuiConfigFlags_NavEnableGamepad|ImGuiConfigFlags_NavEnableKeyboard;if(ui.scanner)io.ConfigFlags|=nav;else io.ConfigFlags&=~nav;}
 		r->BeginUi();ImGui_ImplSDL3_NewFrame();ImGui::NewFrame();DrawMenu(cfg,eng,*r,pads,guns,tcp,music,ui,mi);DrawGunSetup(guns);DrawScanner(eng,ui);DrawStatus(eng,*r,ui,now());ImGui::Render();
 		RenderInput ri{scene.Current(),inst,&cfg.gfx,{},gain,float(t),!sn.fresh.empty(),cfg.gfx.hudEdges&&ExtraColumns(cfg.gfx.aspect)>0&&scene.HudPanels(),scene.BackdropColour()};const bool show=cfg.gfx.crosshair!=Crosshair::GameSprite&&cfg.gfx.crosshair!=Crosshair::Hidden;ri.cross[0]={mx[0],my[0],show&&!ui.AnyOpen(),(alive&1)?muzzle[0]:0};ri.cross[1]={mx[1],my[1],show&&p2seen&&!ui.AnyOpen(),p2seen?muzzle[1]:0};r->Render(ri);

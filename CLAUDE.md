@@ -15,6 +15,7 @@ Nieuw in 1.2.2, getest met nagebootste apparaten en onder Wine met het echte spe
 - [x] **Guns en joysticks**: `src/app/Guns.cpp`. **Wii**: `src/app/Wiimotes.cpp`, nooit met een echte getest. **Recoil**: `src/app/Outputs.cpp`.
 - [x] **Testmenu**: F10 zet de schakelaar vast, toetsen worden korte drukjes op de startknoppen en trekker. "Exit" wordt herkend aan het aantal verlichte punten van het eindscherm (`WatchTestMenu`).
 - [x] V-Sync standaard aan, gloed volgens de regels van D3D12, oorzaak van een driver-reset in het log. Na een crash zet de volgende start DRED aan.
+- [x] **HD-sprites** (melding 9): `src/engine/HdSprites.hpp` zoekt het plaatje bij een blit, ook ondersteboven (negatieve rijlengte) of afgesneden. De echte maten staan in de programma-ROM (`FindImages`). Shaders gemaakt met dxc v1.8.2505.1, Linux-versie van GitHub.
 - [x] **Videokaart kiezen**: `Start()`/`Drop()` in `src/app/Renderer.cpp` proberen elke kaart tot en met het venster; lukt dat niet, dan de volgende. Getest met een nagebootste kapotte kaart, niet op een pc met twee echte kaarten.
 - [ ] Crash op een AMD Ryzen 7 mini-pc: oorzaak onbekend, wacht op het log van de speler.
 

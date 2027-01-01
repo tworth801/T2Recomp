@@ -140,7 +140,7 @@ Cheats are off again every time you start the program.
 | **Screen flashes** | The original flashes, softer ones, or only the muzzle flash. |
 | **HDR output** | Turn on HDR for the screen in Windows first. |
 | **CRT look** | Scanlines, mask and a curved picture. |
-| **HD sprites** | *Export the sprites on screen* writes templates to `hd_export`. Enlarge them, save them as DDS under the same name in the `hd` folder and start again. |
+| **HD sprites** | *Export the sprites on screen* writes templates to `hd_export`. Enlarge them, save them as DDS under the same name in the `hd` folder and start again. Templates are always the whole image. If you made one with version 1.2.1 or older, it may miss a part: that part shows the original. |
 
 ### Game
 

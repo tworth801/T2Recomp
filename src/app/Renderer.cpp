@@ -61,7 +61,7 @@ struct Renderer::Impl {
 	ComPtr<ID3D12Resource> up[Frames]; uint8_t* map[Frames]{}; // constants | sprites | palette | layer
 	static constexpr size_t OSpr=1024, OPal=OSpr+MaxSprites*sizeof(SpriteInstance), OLay=(OPal+4096*4+255)&~size_t(255), UpSize=OLay+512*256*2;
 	ComPtr<ID3D12RootSignature> rs; ComPtr<ID3D12PipelineState> pSpr,pBelow,pAbove,pGlow,pPost[3]; HdrMode hdr=HdrMode::Off; bool hdrOk=false; std::vector<char> uiUsed=std::vector<char>(SrvUiCount);
-	struct Hd{fs::path p;int slot=-1;bool failed=false;}; std::map<uint64_t,Hd> hd; std::vector<ComPtr<ID3D12Resource>> hdRes; RenderInput last{};
+	struct Hd{HdImage image;fs::path p;int slot=-1;bool failed=false;}; std::map<int,std::vector<Hd>> hd; int hdCount=0; /* by row length */ std::vector<ComPtr<ID3D12Resource>> hdRes; RenderInput last{};
 
 	D3D12_CPU_DESCRIPTOR_HANDLE Rtv(int i){auto x=rtv->GetCPUDescriptorHandleForHeapStart();x.ptr+=SIZE_T(i)*rtvSz;return x;}
 	D3D12_CPU_DESCRIPTOR_HANDLE SrvC(UINT i){auto x=srv->GetCPUDescriptorHandleForHeapStart();x.ptr+=SIZE_T(i)*srvSz;return x;}
@@ -139,7 +139,6 @@ struct Renderer::Impl {
 		cl.Reset();rs.Reset();pSpr.Reset();pBelow.Reset();pAbove.Reset();pGlow.Reset();for(auto&p:pPost)p.Reset(); rtv.Reset();srv.Reset();fence.Reset();q.Reset();dev.Reset();
 	}
 };
-static uint64_t HdKey(uint32_t g,int w,int h){return uint64_t(g)<<32|uint64_t(w&0xffff)<<16|uint64_t(h&0xffff);}
 
 Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::path base,fs::path data,const std::string& card):d(std::make_unique<Impl>()){
 	auto&x=*d;x.hwnd=static_cast<HWND>(wnd);x.w=std::max(w,16);x.h=std::max(h,16);x.base=std::move(base);x.data=std::move(data);
@@ -162,7 +161,7 @@ Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::pa
 	x.glow=x.Target(228,128,SceneFmt);x.dev->CreateRenderTargetView(x.glow.Get(),nullptr,x.Rtv(Buffers+2));x.dev->CreateShaderResourceView(x.glow.Get(),nullptr,x.SrvC(3));
 	{auto ub=x.Buffer(romData.size(),D3D12_HEAP_TYPE_UPLOAD,D3D12_RESOURCE_STATE_GENERIC_READ);void*m=nullptr;ub->Map(0,nullptr,&m);memcpy(m,romData.data(),romData.size());ub->Unmap(0,nullptr);x.rom=x.Buffer(romData.size(),D3D12_HEAP_TYPE_DEFAULT,D3D12_RESOURCE_STATE_COMMON);x.Immediate([&]{x.Barrier(x.rom.Get(),D3D12_RESOURCE_STATE_COMMON,D3D12_RESOURCE_STATE_COPY_DEST);x.cl->CopyBufferRegion(x.rom.Get(),0,ub.Get(),0,romData.size());x.Barrier(x.rom.Get(),D3D12_RESOURCE_STATE_COPY_DEST,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);});}
 	std::error_code ec; for(const auto& f:{x.data/"bezel.dds",x.base/"bezel.dds"})if(fs::exists(f,ec)){x.LoadDds(f,2,x.bezel);break;}
-	for(const auto& dir:{x.base/"hd",x.data/"hd"})for(auto&e:fs::directory_iterator(dir,ec)){unsigned g=0;int sw=0,sh=0;if(e.path().extension()==".dds"&&sscanf(e.path().stem().string().c_str(),"%x_%dx%d",&g,&sw,&sh)==3)x.hd[HdKey(g,sw,sh)]={e.path()};}
+	for(const auto& dir:{x.base/"hd",x.data/"hd"})for(auto&e:fs::directory_iterator(dir,ec)){unsigned g=0;int sw=0,sh=0;if(e.path().extension()==".dds"&&sscanf(e.path().stem().string().c_str(),"%x_%dx%d",&g,&sw,&sh)==3&&sw>0&&sw<=512&&sh>0&&sh<=512){ auto& v=x.hd[sw]; const HdImage im{g,sw,sh}; const auto i=std::ranges::find(v,im,&Impl::Hd::image); if(i==v.end()){v.push_back({im,e.path()});x.hdCount++;}else i->p=e.path(); }}
 	ImGui_ImplDX12_InitInfo ii{};ii.Device=x.dev.Get();ii.CommandQueue=x.q.Get();ii.NumFramesInFlight=Frames;ii.RTVFormat=UiFmt;ii.DSVFormat=DXGI_FORMAT_UNKNOWN;ii.SrvDescriptorHeap=x.srv.Get();ii.UserData=&x;
 	ii.SrvDescriptorAllocFn=[](ImGui_ImplDX12_InitInfo*i,D3D12_CPU_DESCRIPTOR_HANDLE*c,D3D12_GPU_DESCRIPTOR_HANDLE*g){auto&y=*static_cast<Impl*>(i->UserData);for(UINT k=0;k<SrvUiCount;k++)if(!y.uiUsed[k]){y.uiUsed[k]=1;*c=y.SrvC(SrvUi+k);*g=y.SrvG(SrvUi+k);return;}IM_ASSERT(false);};
 	ii.SrvDescriptorFreeFn=[](ImGui_ImplDX12_InitInfo*i,D3D12_CPU_DESCRIPTOR_HANDLE c,D3D12_GPU_DESCRIPTOR_HANDLE){auto&y=*static_cast<Impl*>(i->UserData);y.uiUsed[(c.ptr-y.SrvC(SrvUi).ptr)/y.srvSz]=0;};
@@ -171,15 +170,16 @@ Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::pa
 Renderer::~Renderer(){ d->Flush(); ImGui_ImplDX12_Shutdown(); if(d->wait)CloseHandle(d->wait); CloseHandle(d->ev); }
 void Renderer::Resize(int w,int h){ if(w<16||h<16||(w==d->w&&h==d->h))return; d->Flush(); d->w=w;d->h=h; d->MakeSwapchain(); }
 void Renderer::BeginUi(){ ImGui_ImplDX12_NewFrame(); }
-bool Renderer::HdrAvailable()const{return d->hdrOk;} bool Renderer::TearingAvailable()const{return d->tearing;} int Renderer::HdCount()const{return int(d->hd.size());} const std::string& Renderer::AdapterName()const{return d->adapter;} const std::vector<std::string>& Renderer::Cards()const{return d->cards;}
-// The game crops sprites at the clip window, which changes both width and start address. Files are therefore
-// named after the uncropped image (start address, row length, height); a cropped blit starts up to
-// rowbytes-w pixels further on.
+bool Renderer::HdrAvailable()const{return d->hdrOk;} bool Renderer::TearingAvailable()const{return d->tearing;} int Renderer::HdCount()const{return d->hdCount;} const std::string& Renderer::AdapterName()const{return d->adapter;} const std::vector<std::string>& Renderer::Cards()const{return d->cards;}
+// Files are named after the whole image: start address, row length, height. HdSprites.hpp finds the image of a blit
+// that is cropped or upside down. A picture of only a part of the image works too; the rest then stays original.
 void Renderer::ResolveHd(SpriteInstance& s){
-	if(d->hd.empty()||s.rowbytes<=0)return; const int slack=std::clamp(s.rowbytes-int(s.w),0,256); auto i=d->hd.end(); int off=0;
-	for(;off<=slack;off++){ i=d->hd.find(HdKey(s.gfx-uint32_t(off),s.rowbytes,int(s.h))); if(i!=d->hd.end())break; } if(i==d->hd.end()||i->second.failed)return; auto&e=i->second;
-	if(e.slot<0){ if(d->hdRes.size()>=SrvHdMax){e.failed=true;return;} ComPtr<ID3D12Resource> r; const int slot=int(d->hdRes.size()); if(!d->LoadDds(e.p,SrvHd+UINT(slot),r)){e.failed=true;return;} d->hdRes.push_back(r); e.slot=slot; }
-	s.hd=e.slot; s.uvw=float(s.rowbytes); s.uvh=s.h; s.uvx=float(off);
+	if((s.cmd&15)>=12)return; const auto v=d->hd.find(std::abs(s.rowbytes)); if(v==d->hd.end())return;   // 12 and up: a plain rectangle
+	for(;;){ Impl::Hd* e=nullptr; HdPart part{};                          // the picture with the most of this blit, then the tallest: no switching while it slides off the screen
+		for(auto& q:v->second)if(!q.failed)if(const auto p=FindPart(q.image,s.gfx,int(s.w),int(s.h),s.rowbytes);p&&(!e||p->rows>part.rows||(p->rows==part.rows&&q.image.height>e->image.height))){e=&q;part=*p;}
+		if(!e)return;
+		if(e->slot<0){ ComPtr<ID3D12Resource> r; const int slot=int(d->hdRes.size()); if(d->hdRes.size()>=SrvHdMax||!d->LoadDds(e->p,SrvHd+UINT(slot),r)){e->failed=true;SDL_Log("HD sprite not usable: %s",e->p.filename().string().c_str());continue;} d->hdRes.push_back(r); e->slot=slot; }
+		s.hd=e->slot; s.uvw=float(e->image.rowbytes); s.uvh=float(e->image.height); s.uvx=float(part.col); s.uvy=float(part.row); return; }
 }
 
 void Renderer::Render(const RenderInput& in){
@@ -221,11 +221,11 @@ bool Renderer::ReloadShaders(std::string& log){
 		ComPtr<::IDxcBlob> o;r->GetOutput(DXC_OUT_OBJECT,IBlob,reinterpret_cast<void**>(o.GetAddressOf()),nullptr);auto*pp=static_cast<const uint8_t*>(o->GetBufferPointer());out[e.name]=Impl::Blob(pp,pp+o->GetBufferSize()); }
 	try{d->MakePipelines(out);}catch(const std::exception&ex){log+=ex.what();return false;} log+=tr("Shaders reloaded.","Shaders opnieuw geladen."); return true;
 }
-int Renderer::ExportSprites(const Frame& f){
-	const auto dir=d->data/"hd_export"; std::error_code ec;fs::create_directories(dir,ec); std::set<uint64_t> done;int n=0; ComPtr<ID3D12Resource> rb=d->Buffer(0x801000,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST); const auto S=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+int Renderer::ExportSprites(const Frame& f,std::span<const HdImage> images){
+	const auto dir=d->data/"hd_export"; std::error_code ec;fs::create_directories(dir,ec); std::set<HdImage> done;int n=0; ComPtr<ID3D12Resource> rb=d->Buffer(0x801000,D3D12_HEAP_TYPE_READBACK,D3D12_RESOURCE_STATE_COPY_DEST); const auto S=D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
 	d->Immediate([&]{d->Barrier(d->rom.Get(),S,D3D12_RESOURCE_STATE_COPY_SOURCE);d->cl->CopyBufferRegion(rb.Get(),0,d->rom.Get(),0,0x800000);d->Barrier(d->rom.Get(),D3D12_RESOURCE_STATE_COPY_SOURCE,S);}); uint8_t* rom=nullptr;rb->Map(0,nullptr,reinterpret_cast<void**>(&rom));
-	for(auto&b:f.blits){ const int W=b.rowbytes; if((b.cmd&15)>=12||(b.cmd&12)||!b.h||b.w+3<W||W<=0||!done.insert(HdKey(b.gfx,W,b.h)).second)continue; /* only uncropped blits */ char nm[64];snprintf(nm,64,"%06x_%dx%d.dds",b.gfx,W,b.h); if(fs::exists(dir/nm,ec))continue; std::vector<uint32_t> h(32);h[0]=0x20534444;h[1]=124;h[2]=0x100f;h[3]=b.h;h[4]=uint32_t(W);h[5]=uint32_t(W)*4;h[7]=1;h[19]=32;h[20]=0x41;h[22]=32;h[23]=0xff;h[24]=0xff00;h[25]=0xff0000;h[26]=0xff000000;h[27]=0x1000;
-		std::vector<uint32_t> px(size_t(W)*b.h);for(int y=0;y<b.h;y++)for(int i=0;i<W;i++){uint8_t p=rom[(b.gfx+uint32_t(y*b.rowbytes+i))&0x7fffff];if(!p&&!(b.cmd&1))continue;uint16_t raw=uint16_t(b.pal|p),q=f.pal[((raw&0xc000)>>8)|(raw&0xf3f)];auto e=[](uint32_t v){return v<<3|v>>2;};px[size_t(y)*size_t(W)+size_t(i)]=0xff000000|e(q&31)<<16|e(q>>5&31)<<8|e(q>>10&31);}
+	for(auto&b:f.blits){ if(b.cmd&12)continue; const auto im=WholeImage(images,b); if(!im||!done.insert(*im).second)continue; const int W=im->rowbytes,H=im->height; char nm[64];snprintf(nm,64,"%06x_%dx%d.dds",im->gfx,W,H); if(fs::exists(dir/nm,ec))continue; std::vector<uint32_t> h(32);h[0]=0x20534444;h[1]=124;h[2]=0x100f;h[3]=uint32_t(H);h[4]=uint32_t(W);h[5]=uint32_t(W)*4;h[7]=1;h[19]=32;h[20]=0x41;h[22]=32;h[23]=0xff;h[24]=0xff00;h[25]=0xff0000;h[26]=0xff000000;h[27]=0x1000;
+		std::vector<uint32_t> px(size_t(W)*size_t(H));for(int y=0;y<H;y++)for(int i=0;i<W;i++){uint8_t p=rom[(im->gfx+uint32_t(y*W+i))&0x7fffff];if(!p&&!(b.cmd&1))continue;uint16_t raw=uint16_t(b.pal|p),q=f.pal[((raw&0xc000)>>8)|(raw&0xf3f)];auto e=[](uint32_t v){return v<<3|v>>2;};px[size_t(y)*size_t(W)+size_t(i)]=0xff000000|e(q&31)<<16|e(q>>5&31)<<8|e(q>>10&31);}
 		std::ofstream o(dir/nm,std::ios::binary);o.write(reinterpret_cast<char*>(h.data()),128);o.write(reinterpret_cast<char*>(px.data()),std::streamsize(px.size()*4));n++; }
 	rb->Unmap(0,nullptr);return n;
 }

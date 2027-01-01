@@ -43,7 +43,7 @@ De eerste controller speelt speler 1, naast de muis; de tweede speelt speler 2. 
 
 De eerste start duurt een paar seconden langer: het programma kalibreert dan de lightguns van de kast. Scores en credits staan in `nvram.bin`, instellingen in `config.json`.
 
-**HD-sprites.** F1 > Beeld > *Exporteer sprites in beeld* maakt sjablonen in `hd_export`. Vergroot ze (4x bijvoorbeeld), bewaar ze als DDS (BC7) onder dezelfde naam in `hd` en herstart. Een vervangen sprite houdt vaste kleuren en doet dus niet mee met paletfades.
+**HD-sprites.** F1 > Beeld > *Exporteer sprites in beeld* maakt sjablonen in `hd_export`. Vergroot ze (4x bijvoorbeeld), bewaar ze als DDS (BC7) onder dezelfde naam in `hd` en herstart. Sjablonen zijn altijd het hele plaatje; een sjabloon van versie 1.2.1 of ouder kan een stuk missen, daar zie je dan het origineel. Een vervangen sprite houdt vaste kleuren en doet dus niet mee met paletfades.
 
 ## Bestanden
 

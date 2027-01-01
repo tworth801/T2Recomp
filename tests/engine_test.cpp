@@ -1,5 +1,6 @@
 // engine_test <rom.zip>: end-to-end checks against the real program.
 #include "EngineLoop.hpp"
+#include "HdSprites.hpp"
 #include <cstdio>
 #include <cstring>
 using namespace t2; static int fails=0;
@@ -61,6 +62,13 @@ int main(int c,char**v){
 	GraphicsConfig g=GraphicsConfig::Make(Preset::UltraModern); e.SetGraphics(g); e.WithMachine([&](YUnit&,auto&){e.cheats={};}); e.JumpToStage(1); e.RunFrames(900,p);
 	SceneBuilder sb; int lo=999,hi=0; for(int i=0;i<60;i++){e.RunFrames(1,p);for(auto&f:e.Poll().fresh)sb.Push(f);for(auto&s:sb.Build(0.5f,g)){lo=std::min(lo,int(s.x));hi=std::max(hi,int(s.x+s.w));}} std::printf("      sprite range %d..%d\n",lo,hi); CHECK(lo<=-68); CHECK(hi>=468);
 	e.SetGraphics(GraphicsConfig::Make(Preset::Purist1991)); e.RunFrames(3,p); CHECK(rd(map::ClipX0)==0); CHECK(rd(map::ClipX1)==400);
+	// replacement pictures: the muzzle flash of level 1, upright, cropped, and upside down
+	{ constexpr HdImage whole{0x3d0f10,96,114}, half{0x3d0f10,96,98}; auto is=[](std::optional<HdPart> q,int row,int col,int rows){return q&&q->row==row&&q->col==col&&q->rows==rows;};
+	  CHECK(is(FindPart(whole,0x3d0f10,96,114,96),0,0,114)); CHECK(is(FindPart(whole,0x3d0f38,56,98,96),0,40,98)); CHECK(is(FindPart(whole,0x3d3970,96,98,-96),113,0,98)); CHECK(is(FindPart(half,0x3d3970,96,98,-96),113,0,82));
+	  CHECK(is(FindPart(whole,0x3d0f10+96*5,96,109,96),5,0,109)); CHECK(!FindPart(whole,0x3d39d0,36,38,36)); CHECK(!FindPart(whole,0x3d39d0,96,98,96)); CHECK(!FindPart(whole,0x3d0f38,60,98,96)); CHECK(!FindPart(half,0x3d3970,96,16,-96));
+	  const auto images=FindImages(roms.main,YUnit(roms).gfx.size()); CHECK(images.size()>1000); CHECK(WholeImage(images,Blit{0x3d0f38,452,157,56,98,96,0,0,0x12})==whole); CHECK(WholeImage(images,Blit{0x3d3970,459,157,49,98,-96,0,0,0x22})==whole);
+	  e.WithMachine([&](YUnit&,auto&){e.cheats={};for(auto& q:e.cheats.player)q.energy=true;}); for(int st:{1,2,4}){ e.JumpToStage(st); int n=0,known=0; for(int k=0;k<40;k++){e.RunFrames(30,p);for(auto&f:e.Poll().fresh)for(auto&b:f->blits)if(!(b.cmd&12)){n++;const auto w=WholeImage(images,b);if(w){const auto q=FindPart(*w,b.gfx,b.w,b.h,b.rowbytes);known+=q&&q->rows==b.h;}}}
+	    std::printf("      stage %d: whole image known for %d of %d blits\n",st,known,n); CHECK(n>1000&&known>=n*99/100); } e.WithMachine([&](YUnit&,auto&){e.cheats={};}); }
 	// config round trip
 	{ Config a; a.gfx=GraphicsConfig::Make(Preset::Purist1991); a.gfx.crt=true; a.gfx.scanlines=0.7f; a.game.freePlay=false; a.input.Bind(PadFire,1u<<9); a.input.guns[1].id="x"; a.input.guns[1].x0=-0.5f; a.music.source=MusicSource::Genesis; a.music.genesis.files[3]="c.mp3"; const auto f=std::filesystem::temp_directory_path()/"t2_cfg.json"; CHECK(a.Save(f).has_value()); auto b=Config::Load(f); CHECK(b&&b->gfx.crt&&b->gfx.scanlines==0.7f&&!b->game.freePlay&&b->input.binds==a.input.binds&&b->input.guns[1].id=="x"&&b->input.guns[1].x0==-0.5f&&b->music.source==MusicSource::Genesis&&b->music.genesis.files[3]=="c.mp3"&&GraphicsConfig{}.vsync&&b->gfx.aspect==AspectMode::Arcade4x3); std::ofstream(f)<<"{kapot"; CHECK(!Config::Load(f)); }
 	// scanner finds the energy variable the way a developer would
