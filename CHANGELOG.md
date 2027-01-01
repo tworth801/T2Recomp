@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3
+
+- Widescreen: the black block in the floor of the last room of level 5 (Cyberdyne) is filled.
+
+To update, replace the files of the old version with the ones from the zip below. Your settings and scores stay as they are.
+
+**You need your own `term2.zip` (revision LA4).** No game files are included. New here? See [how to play](https://github.com/tworth801/T2Recomp#readme) and [everything in 1.2.2](https://github.com/tworth801/T2Recomp/releases/tag/v1.2.2).
+
 ## 1.2.2
 
 ### New

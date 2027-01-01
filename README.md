@@ -216,10 +216,10 @@ Close the program and delete `config.json` (settings) and `nvram.bin` (scores an
 All source code is in this repository, except [SDL3](https://github.com/libsdl-org/SDL), which the build downloads. No game files are needed. On Ubuntu 24.04 (packages `cmake`, `g++-mingw-w64-x86-64-posix`, `ninja-build`, `zip`, `unzip` and `curl`):
 
 ```
-bash tools/package.sh 1.2.2
+bash tools/package.sh 1.2.3
 ```
 
-The result is `dist/T2Recomp-v1.2.2-Windows-x64.zip`, the same way GitHub builds the releases. Visual Studio 2022 should work with the same CMake project, but has not been tested.
+The result is `dist/T2Recomp-v1.2.3-Windows-x64.zip`, the same way GitHub builds the releases. Visual Studio 2022 should work with the same CMake project, but has not been tested.
 
 | Folder | What is in it |
 | --- | --- |
@@ -235,7 +235,7 @@ The result is `dist/T2Recomp-v1.2.2-Windows-x64.zip`, the same way GitHub builds
 ```
 cmake -S . -B build && cmake --build build --target t2recomp
 build/t2recomp term2.zip tools/t2_la4.entries generated
-bash tools/package.sh 1.2.2 generated
+bash tools/package.sh 1.2.3 generated
 ```
 
 Both versions gave the same picture and memory on all 25,000 frames compared, across five levels. **Never share `generated/` or the zip with `private` in its name: they contain game code.**

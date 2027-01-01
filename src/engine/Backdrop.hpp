@@ -31,6 +31,7 @@ inline constexpr BackdropTile Backdrops[]={
 	{0x389a50,156,47,156,High},{0x3899b4,156,48,156,High},{0x51250c,156,24,156,High},{0x5125a8,156,23,156,High},{0x513310,-156,24,156,High},
 	{0x38948c,132,10,132,High},{0x385dc4,132,12,132,High},{0x3863f4,132,18,132,High},{0x388934,132,22,132,High},{0x38b6f4,132,27,127,High},
 	{0x3a2bb8,120,35,118,Low},{0x3a3068,120,25,118,Low},
+	{0x37e144,132,18,132,Low,0x3a2bb8},{0x37ea8c,132,22,132,Low,0x3a2bb8},{0x3826f4,132,27,132,Low,0x3a2bb8},   // floor of the last room
 	// SWAT van (level 6)
 	{0x499bfc,80,32,80,High},{0x49a5ac,-80,32,80,High},{0x4969c8,80,33,78,High},
 	// steel mill, last scene (level 7)
@@ -41,6 +42,8 @@ inline constexpr BackdropTile Backdrops[]={
 	for(const auto& t:Backdrops) if(b.rowbytes==t.rowbytes&&(!t.pal||t.pal==b.pal)){ const int d=int(b.gfx)-int(t.gfx), n=std::abs(int(t.rowbytes)); const int lo=t.rowbytes<0?-n*(t.height-1):0, hi=t.rowbytes<0?n:n*t.height; if(d>=lo&&d<hi) return &t; }
 	return nullptr;
 }
+// A scrap of 4x3 pixels at the end of the floor in the last room of level 5. Out of sight at 4:3, but not when the floor runs on.
+[[nodiscard]] constexpr bool IsFloorScrap(const Blit& b){ return b.gfx==0x37f5e4&&b.w==4&&b.h==3&&b.x==-2; }
 // Artwork that is a single picture and simply stops: its outer edge fades to black instead.
 struct SoftEdge { uint32_t gfx; int16_t rowbytes,height; uint8_t sides; };                 // Both = whichever side faces outward
 inline constexpr SoftEdge SoftEdges[]={ {0x49abc4,108,147,High},                 // burning Cyberdyne building, start of level 6

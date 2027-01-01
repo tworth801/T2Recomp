@@ -47,6 +47,7 @@ std::span<const SpriteInstance> SceneBuilder::Build(float alpha,const GraphicsCo
 	size_t e=0;
 	for(size_t i=0;i<B.size();i++){ const Blit&b=B[i];
 		if(hide&&b.gfx>=map::CrosshairGfx&&b.gfx<map::CrosshairGfx+uint32_t(map::CrosshairW*map::CrosshairH)) continue;
+		if(margin&&g.edgeFill&&IsFloorScrap(b)) continue;
 		float x=b.x,y=b.y; if(g.interpolation&&match_[i]>=0){const Blit&a=prev_->blits[match_[i]];x=Lerp(a.x,b.x,alpha);y=Lerp(a.y,b.y,alpha);}
 		if(hud){ if(IsHudBar(b)) x+=b.x>=map::PlayfieldW/2?float(margin):-float(margin);
 			else if(hudHold_&&b.y+b.h<=HudPanelRows) x+=b.x>=HudPanel1?float(margin):b.x+b.w<=HudPanel2?-float(margin):0; }   // digits being updated

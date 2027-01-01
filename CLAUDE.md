@@ -9,7 +9,10 @@ Native Windows-recompilatie van Terminator 2: Judgment Day (Midway Y-Unit, 1991,
 - Preset Puristisch 1991 toont het originele beeld: elke nieuwe optie staat daar uit.
 - Claim niets over een echte pc, HDR, VRR, lightguns of twee muizen: dat is nog nooit getest. Alles is gecontroleerd onder Wine met een softwarematige videokaart.
 
-## Stand: 1.2.2
+## Stand: 1.2.3
+- [x] 1.2.3: vloer van de laatste kamer van level 5 loopt door (melding 4), nagelopen op 16:9 en 21:9.
+
+## Stand: 1.2.2 uitgebracht
 Nieuw in 1.2.2, getest met nagebootste apparaten en onder Wine met het echte spel:
 - [x] **Eigen muziek**: `src/engine/MusicSlots.hpp` (welk moment is het, welk bestand hoort erbij), `src/app/Music.cpp` (afspelen). Muziekopdrachten van het spel zijn `0x01..0x1f`; die gaan niet naar de geluidskaart zolang het moment een eigen bestand heeft.
 - [x] **Guns en joysticks**: `src/app/Guns.cpp`. **Wii**: `src/app/Wiimotes.cpp`, nooit met een echte getest. **Recoil**: `src/app/Outputs.cpp`.
@@ -41,7 +44,7 @@ Nog te doen, alles met ROM:
 - [x] Schermafbeeldingen in `screenshots/`.
 
 ## Bouwen
-- Windows: CMake + Visual Studio, zie `README.md` (deze route is nog niet getest). Linux/WSL: `bash tools/package.sh 1.2.2` maakt de deelbare zip, met een map van `t2recomp` als tweede argument de prive-versie.
+- Windows: CMake + Visual Studio, zie `README.md` (deze route is nog niet getest). Linux/WSL: `bash tools/package.sh 1.2.3` maakt de deelbare zip, met een map van `t2recomp` als tweede argument de prive-versie.
 - Shaders gewijzigd? `python3 tools/embed_shaders.py <dxc> shaders generated_shaders/shader_blobs.inc`.
 
 ## Testgereedschap (`dev/`, Linux of WSL)

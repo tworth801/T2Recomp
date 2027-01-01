@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(T2Recomp VERSION 1.2.2 LANGUAGES C CXX)
+project(T2Recomp VERSION 1.2.3 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)          # std::expected is C++23; everything else is C++20
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
