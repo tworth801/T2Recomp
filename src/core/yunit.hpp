@@ -37,6 +37,8 @@ struct YUnit {
 	bool recompiled=true; bool capture=true;
 	std::function<void(YUnit&)> on_vblank; // runs once per simulation tick, before the game's own vblank IRQ
 	std::function<void(uint16_t)> on_sound;
+	std::function<bool(uint16_t)> sound_filter;   // true: the sound board does not get this command
+	void sound_command(uint8_t c){ snd.write(cpu_now(),uint16_t(0xfd00|c)); }
 	int wide_margin=0;                     // columns beyond 0..400 the host asked for; excluded from blitter timing
 	bool flash[8]{}; bool recoil[2]{};
 

@@ -16,6 +16,7 @@ public:
 	~Pads();
 	void AddMappings(const std::filesystem::path& file);      // gamecontrollerdb.txt, optional
 	void Rescan(){ nextScan_=0; }
+	void Skip(std::array<SDL_JoystickID,2> ids){ skip_=ids; }  // used as an arcade gun, see Guns.hpp
 	void Update(double now,float deadZone);                   // once per frame, after the event loop
 	void BlockHeld();                                         // buttons that are down now do nothing until released
 	// Player 0/1 -> controller, or null. The first controller that is really used is number one.
@@ -29,6 +30,6 @@ public:
 	[[nodiscard]] std::string ButtonNames(uint32_t mask) const;   // in the words of the first controller
 	std::string news;                                         // connected / disconnected; the caller shows and clears it
 private:
-	std::array<Pad,8> pads_{}; double nextScan_=0;
+	std::array<Pad,8> pads_{}; std::array<SDL_JoystickID,2> skip_{}; double nextScan_=0;
 };
 }

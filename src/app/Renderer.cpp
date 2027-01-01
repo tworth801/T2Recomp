@@ -6,6 +6,7 @@
 #include <d3d12.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
+#include <SDL3/SDL_log.h>
 #include "imgui.h"
 #include "imgui_impl_dx12.h"
 #include "shader_blobs.inc"
@@ -36,6 +37,11 @@
 #include <vector>
 using Microsoft::WRL::ComPtr; namespace fs=std::filesystem;
 namespace t2 {
+// What the driver was doing when it stopped (DRED). mingw-w64 does not declare these, so here is the part that is needed.
+struct DredNode { const char* listA; const wchar_t* listW; const char* queueA; const wchar_t* queueW; ID3D12GraphicsCommandList* list; ID3D12CommandQueue* queue; UINT32 count; const UINT32* last; const int* ops; const DredNode* next; };
+struct DredFault { UINT64 va; const void *existing,*freed; };
+struct IDred : IUnknown { virtual HRESULT STDMETHODCALLTYPE GetAutoBreadcrumbsOutput(const DredNode**)=0; virtual HRESULT STDMETHODCALLTYPE GetPageFaultAllocationOutput(DredFault*)=0; };
+static const GUID IidDred{0x98931d33,0x5ae8,0x4791,{0xaa,0x3c,0x1a,0x73,0xa2,0x93,0x4e,0x71}};
 static void Hr(HRESULT h,const char* what){ if(FAILED(h)){ char b[160]; snprintf(b,160,tr("%s failed (0x%08lx)","%s mislukt (0x%08lx)"),what,(unsigned long)h); throw std::runtime_error(b);} }
 
 ViewRect ComputeView(int W,int H,const GraphicsConfig& g){
@@ -61,6 +67,17 @@ struct Renderer::Impl {
 	D3D12_CPU_DESCRIPTOR_HANDLE SrvC(UINT i){auto x=srv->GetCPUDescriptorHandleForHeapStart();x.ptr+=SIZE_T(i)*srvSz;return x;}
 	D3D12_GPU_DESCRIPTOR_HANDLE SrvG(UINT i){auto x=srv->GetGPUDescriptorHandleForHeapStart();x.ptr+=UINT64(i)*srvSz;return x;}
 	static DXGI_FORMAT Fmt(HdrMode m){return m==HdrMode::ScRgb?DXGI_FORMAT_R16G16B16A16_FLOAT:m==HdrMode::Hdr10?DXGI_FORMAT_R10G10B10A2_UNORM:DXGI_FORMAT_R8G8B8A8_UNORM;}
+	// Everything that helps to find out why a driver gave up goes into the log.
+	fs::path Marker()const{return data/"logs"/"graphics-crash.txt";}
+	[[noreturn]] void Lost(HRESULT hr,const char* where){
+		const HRESULT why=dev->GetDeviceRemovedReason(); auto name=[](HRESULT h){switch(h){case DXGI_ERROR_DEVICE_HUNG:return "DEVICE_HUNG";case DXGI_ERROR_DEVICE_REMOVED:return "DEVICE_REMOVED";case DXGI_ERROR_DEVICE_RESET:return "DEVICE_RESET";case DXGI_ERROR_DRIVER_INTERNAL_ERROR:return "DRIVER_INTERNAL_ERROR";case DXGI_ERROR_INVALID_CALL:return "INVALID_CALL";case E_OUTOFMEMORY:return "OUT_OF_MEMORY";default:return "other";}};
+		SDL_Log("graphics card lost in %s: 0x%08lx %s, reason 0x%08lx %s, after %llu frames, window %dx%d, scene %dx%d, hdr %d",where,(unsigned long)hr,name(hr),(unsigned long)why,name(why),(unsigned long long)fv,w,h,sceneW,sceneH,int(hdr));
+		ComPtr<IDred> dred; if(SUCCEEDED(dev->QueryInterface(IidDred,reinterpret_cast<void**>(dred.GetAddressOf())))){ const DredNode* n=nullptr; DredFault pf{};
+			if(SUCCEEDED(dred->GetAutoBreadcrumbsOutput(&n)))for(;n;n=n->next)if(n->last&&*n->last<n->count){ const UINT at=*n->last; std::string s; for(UINT i=at>4?at-4:0;i<std::min<UINT>(n->count,at+5);i++)s+=(i==at?" [":" ")+std::to_string(n->ops[i])+(i==at?"]":""); SDL_Log("  stopped at step %u of %u:%s",at,n->count,s.c_str()); }
+			if(SUCCEEDED(dred->GetPageFaultAllocationOutput(&pf))&&pf.va)SDL_Log("  page fault at 0x%llx",(unsigned long long)pf.va); }
+		std::ofstream(Marker())<<"The graphics card stopped responding. The next start writes more details to the log.\n";
+		char b[32]; snprintf(b,32," (0x%08lx)",(unsigned long)why); throw std::runtime_error(std::string(tr("The graphics card stopped responding (driver reset). Please start the game again.","De videokaart is weggevallen (driver-reset). Start het spel opnieuw."))+b);
+	}
 	void WaitFence(UINT64 v){ if(fence->GetCompletedValue()<v){fence->SetEventOnCompletion(v,ev);WaitForSingleObject(ev,INFINITE);} }
 	void Flush(){ if(!q)return; q->Signal(fence.Get(),++fv); WaitFence(fv); }
 	ComPtr<ID3D12Resource> Buffer(size_t n,D3D12_HEAP_TYPE t,D3D12_RESOURCE_STATES s){ D3D12_HEAP_PROPERTIES hp{};hp.Type=t; D3D12_RESOURCE_DESC r{};r.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;r.Width=n;r.Height=1;r.DepthOrArraySize=1;r.MipLevels=1;r.SampleDesc.Count=1;r.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR; ComPtr<ID3D12Resource> o;Hr(dev->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&r,s,nullptr,IID_PPV_ARGS(&o)),"Buffer");return o; }
@@ -113,9 +130,10 @@ Renderer::Renderer(void* wnd,int w,int h,std::span<const uint8_t> romData,fs::pa
 #ifndef NDEBUG
 	{ComPtr<ID3D12Debug> g;if(SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&g))))g->EnableDebugLayer();}
 #endif
+	{ std::error_code ec; if(fs::exists(x.Marker(),ec)){ fs::remove(x.Marker(),ec); ComPtr<ID3D12DeviceRemovedExtendedDataSettings> s; const bool ok=SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&s))); if(ok){s->SetAutoBreadcrumbsEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);s->SetPageFaultEnablement(D3D12_DRED_ENABLEMENT_FORCED_ON);} SDL_Log("the last run lost the graphics card; extra tracking %s",ok?"on":"not available"); } }   // costs a little speed, so only after trouble
 	Hr(CreateDXGIFactory2(0,IID_PPV_ARGS(&x.fac)),"DXGI factory"); BOOL t=FALSE; if(SUCCEEDED(x.fac->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING,&t,sizeof t)))x.tearing=t;
 	ComPtr<IDXGIFactory6> f6; x.fac.As(&f6); ComPtr<IDXGIAdapter1> a;
-	for(UINT i=0;!x.dev;i++){ HRESULT r=f6?f6->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,IID_PPV_ARGS(&a)):x.fac->EnumAdapters1(i,&a); if(FAILED(r))break; if(SUCCEEDED(D3D12CreateDevice(a.Get(),D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&x.dev)))){DXGI_ADAPTER_DESC1 ad{};a->GetDesc1(&ad);char n[256]{};WideCharToMultiByte(CP_UTF8,0,ad.Description,-1,n,255,nullptr,nullptr);x.adapter=n;} a.Reset(); }
+	for(UINT i=0;!x.dev;i++){ HRESULT r=f6?f6->EnumAdapterByGpuPreference(i,DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,IID_PPV_ARGS(&a)):x.fac->EnumAdapters1(i,&a); if(FAILED(r))break; if(SUCCEEDED(D3D12CreateDevice(a.Get(),D3D_FEATURE_LEVEL_11_0,IID_PPV_ARGS(&x.dev)))){DXGI_ADAPTER_DESC1 ad{};a->GetDesc1(&ad);char n[256]{};WideCharToMultiByte(CP_UTF8,0,ad.Description,-1,n,255,nullptr,nullptr);x.adapter=n; LARGE_INTEGER dv{}; a->CheckInterfaceSupport(__uuidof(IDXGIDevice),&dv); SDL_Log("graphics card: %s, id %04x:%04x, driver %d.%d.%d.%d, memory %llu MB own + %llu MB shared",n,ad.VendorId,ad.DeviceId,int(HIWORD(dv.HighPart)),int(LOWORD(dv.HighPart)),int(HIWORD(dv.LowPart)),int(LOWORD(dv.LowPart)),(unsigned long long)(ad.DedicatedVideoMemory>>20),(unsigned long long)(ad.SharedSystemMemory>>20));} a.Reset(); }
 	if(!x.dev)throw std::runtime_error(tr("No DirectX 12 graphics card found","Geen DirectX 12-videokaart gevonden"));
 	D3D12_FEATURE_DATA_SHADER_MODEL sm{D3D_SHADER_MODEL_6_0}; if(FAILED(x.dev->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL,&sm,sizeof sm))||sm.HighestShaderModel<D3D_SHADER_MODEL_6_0)throw std::runtime_error(tr("The graphics card or driver does not support Shader Model 6.0","De videokaart of driver ondersteunt Shader Model 6.0 niet"));
 	D3D12_COMMAND_QUEUE_DESC qd{};qd.Type=D3D12_COMMAND_LIST_TYPE_DIRECT;Hr(x.dev->CreateCommandQueue(&qd,IID_PPV_ARGS(&x.q)),"Command queue"); Hr(x.dev->CreateFence(0,D3D12_FENCE_FLAG_NONE,IID_PPV_ARGS(&x.fence)),"Fence");x.ev=CreateEventW(nullptr,FALSE,FALSE,nullptr);
@@ -148,7 +166,7 @@ void Renderer::ResolveHd(SpriteInstance& s){
 }
 
 void Renderer::Render(const RenderInput& in){
-	auto&x=*d; const auto&g=*in.gfx; if(g.hdr!=x.hdr){x.Flush();x.hdr=g.hdr;x.MakeSwapchain();}
+	auto&x=*d; if(const HRESULT r=x.dev->GetDeviceRemovedReason();FAILED(r))x.Lost(r,"the previous frame"); const auto&g=*in.gfx; if(g.hdr!=x.hdr){x.Flush();x.hdr=g.hdr;x.MakeSwapchain();}
 	const bool sprites=g.NeedsSpritePath(); const ViewRect v=ComputeView(x.w,x.h,g); const float rs=sprites?g.renderScale:1.f; x.EnsureScene(int(v.w*rs+0.5f),int(v.h*rs+0.5f));
 	if(x.wait)WaitForSingleObjectEx(x.wait,100,TRUE); x.WaitFence(x.fr[x.cur]); uint8_t* m=x.map[x.cur]; const auto base=x.up[x.cur]->GetGPUVirtualAddress();
 	const int margin=ExtraColumns(g.aspect); const Projection p=MakeProjection(margin); RenderConstants c{}; const float gw=float(404+2*margin);
@@ -165,11 +183,12 @@ void Renderer::Render(const RenderInput& in){
 	x.Barrier(x.scene.Get(),SR,RT); target(Buffers,x.sceneW,x.sceneH,true); if(margin&&in.backdrop){const float bg[4]{float(in.backdrop>>10&31)/31,float(in.backdrop>>5&31)/31,float(in.backdrop&31)/31,1};x.cl->ClearRenderTargetView(x.Rtv(Buffers),bg,0,nullptr);}
 	if(in.frame){ x.cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);x.cl->SetPipelineState(x.pBelow.Get());x.cl->DrawInstanced(3,1,0,0); if(n){x.cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);x.cl->SetPipelineState(x.pSpr.Get());x.cl->DrawInstanced(4,n,0,0);} if(sprites){x.cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);x.cl->SetPipelineState(x.pAbove.Get());x.cl->DrawInstanced(3,1,0,0);} }
 	x.Barrier(x.scene.Get(),RT,SR);
-	if(g.bloom){x.Barrier(x.glow.Get(),SR,RT);target(Buffers+2,228,128,false);x.cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);x.cl->SetPipelineState(x.pGlow.Get());x.cl->DrawInstanced(3,1,0,0);x.Barrier(x.glow.Get(),RT,SR);}
+	// Setting the table of pictures promises the driver that they no longer change, so set it again now that the scene is done.
+	if(g.bloom){bind();x.Barrier(x.glow.Get(),SR,RT);target(Buffers+2,228,128,false);x.cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);x.cl->SetPipelineState(x.pGlow.Get());x.cl->DrawInstanced(3,1,0,0);x.Barrier(x.glow.Get(),RT,SR);}
 	x.Barrier(x.ui.Get(),SR,RT); target(Buffers+1,x.w,x.h,true); if(auto*dd=ImGui::GetDrawData())ImGui_ImplDX12_RenderDrawData(dd,x.cl.Get()); x.Barrier(x.ui.Get(),RT,SR);
 	const UINT bi=x.sc->GetCurrentBackBufferIndex(); x.Barrier(x.back[bi].Get(),D3D12_RESOURCE_STATE_PRESENT,RT); target(int(bi),x.w,x.h,false); bind(); x.cl->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);x.cl->SetPipelineState(x.pPost[int(x.hdr)].Get());x.cl->DrawInstanced(3,1,0,0); x.Barrier(x.back[bi].Get(),RT,D3D12_RESOURCE_STATE_PRESENT);
 	Hr(x.cl->Close(),"Command list");ID3D12CommandList* l[]={x.cl.Get()};x.q->ExecuteCommandLists(1,l);
-	const HRESULT hr=x.sc->Present(g.vsync?1:0,(!g.vsync&&x.tearing)?DXGI_PRESENT_ALLOW_TEARING:0); if(hr==DXGI_ERROR_DEVICE_REMOVED||hr==DXGI_ERROR_DEVICE_RESET)throw std::runtime_error(tr("The graphics card stopped responding (driver reset). Please start the game again.","De videokaart is weggevallen (driver-reset). Start het spel opnieuw."));
+	const HRESULT hr=x.sc->Present(g.vsync?1:0,(!g.vsync&&x.tearing)?DXGI_PRESENT_ALLOW_TEARING:0); if(FAILED(hr)&&FAILED(x.dev->GetDeviceRemovedReason()))x.Lost(hr,"Present");
 	x.q->Signal(x.fence.Get(),++x.fv);x.fr[x.cur]=x.fv;x.cur=(x.cur+1)%Frames;
 }
 

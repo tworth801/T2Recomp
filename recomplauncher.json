@@ -178,11 +178,12 @@
       "id": "vsync",
       "label": "V-Sync",
       "group": "Picture",
+      "help": "On: no torn pictures, and the graphics card does not work harder than needed.",
       "choices": [
         { "label": "On", "set": { "graphics/vsync": "true" } },
         { "label": "Off", "set": { "graphics/vsync": "false" } }
       ],
-      "defaults": { "graphics/vsync": "false" }
+      "defaults": { "graphics/vsync": "true" }
     },
     {
       "id": "fps",
@@ -348,6 +349,18 @@
       "defaults": { "input/mute": "false" }
     },
     {
+      "id": "music",
+      "label": "Music",
+      "group": "Sound",
+      "help": "Play your own mp3, flac or wav files instead of the cabinet's music. No music is included: put it in the music folder, or choose files in the game with F1, Sound.",
+      "choices": [
+        { "label": "Arcade (original)", "set": { "music/source": "\"arcade\"" } },
+        { "label": "Genesis, your own files", "set": { "music/source": "\"genesis\"" } },
+        { "label": "T2 film, your own files", "set": { "music/source": "\"soundtrack\"" } }
+      ],
+      "defaults": { "music/source": "\"arcade\"" }
+    },
+    {
       "id": "freeplay",
       "label": "Free Play",
       "group": "Game",
@@ -378,6 +391,30 @@
         { "label": "Off", "set": { "game/pauseInMenu": "false" } }
       ],
       "defaults": { "game/pauseInMenu": "true" }
+    },
+    {
+      "id": "wii",
+      "label": "Wii Remotes",
+      "group": "Controls",
+      "help": "Aim with a Wii remote that is paired with Windows, or through a DolphinBar in mode 4. Needs a sensor bar. Experimental.",
+      "choices": [
+        { "label": "On", "set": { "input/wii": "true" } },
+        { "label": "Off", "set": { "input/wii": "false" } }
+      ],
+      "defaults": { "input/wii": "false" },
+      "advanced": true
+    },
+    {
+      "id": "outputs",
+      "label": "Recoil Signals",
+      "group": "Controls",
+      "help": "For cabinet builders: MAMEHooker and Hook of the Reaper can read the recoil of both guns on TCP port 8000 of this computer.",
+      "choices": [
+        { "label": "On", "set": { "input/outputs": "true" } },
+        { "label": "Off", "set": { "input/outputs": "false" } }
+      ],
+      "defaults": { "input/outputs": "false" },
+      "advanced": true
     }
   ],
   "actions": [

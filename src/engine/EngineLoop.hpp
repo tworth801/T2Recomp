@@ -41,11 +41,16 @@ public:
 	// Exclusive access for menus (cheats, scanner). Keep it short: it holds up the simulation.
 	template<class F> void WithMachine(F&& f){ std::scoped_lock l(mx_); YUnitMemoryBridge b=Bridge(); f(*hw_,b); }
 	CheatState cheats; RamWatch watch;        // guarded by WithMachine
+	// The player's own music: bit n = moment n has a file, and the board keeps its own music to itself then.
+	void SetOwnMusic(uint32_t slots){ ownMusic_=slots; }
+	std::atomic<int> musicSlot{0};
+	std::atomic<bool> testMenuDone{false};    // the player chose "exit" in the cabinet's test menu; the switch can be released
 	std::atomic<double> simMs{0}; std::atomic<uint64_t> ticks{0}; std::atomic<bool> recoil[2]{};
 private:
-	void Run(std::stop_token st); void StepOnce(bool silent=false); void ApplyCheats(YUnit& hw); void ApplyInput(const PadInput&); void EnsureNvram(); void SaveNvram(); void BootInto(int stage);
+	void Run(std::stop_token st); void StepOnce(bool silent=false); void ApplyCheats(YUnit& hw); void ApplyInput(const PadInput&); void EnsureNvram(); void SaveNvram(); void BootInto(int stage); void FollowMusic(); void WatchTestMenu(bool on);
 	YUnitMemoryBridge Bridge(){ return {std::span(reinterpret_cast<uint8_t*>(hw_->ram.data()),hw_->ram.size()*2),std::span(hw_->cmos)}; }
 	std::unique_ptr<YUnit> hw_; std::filesystem::path nvram_; std::mutex mx_,io_; std::jthread th_;
 	std::deque<FramePtr> out_; std::vector<float> audio_; PadInput in_; GraphicsConfig gfx_; CullingHook culling_; std::atomic<bool> paused_{false},freePlay_{false}; std::atomic<int64_t> lastTickNs_{0}; std::array<int,2> coinPulse_{}; std::array<bool,2> coinHeld_{};
+	std::atomic<uint32_t> ownMusic_{0}; MusicDirector music_; int lastMusic_=0,exitFrames_=0; bool boardQuiet_=false;
 };
 }

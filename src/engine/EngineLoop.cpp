@@ -4,7 +4,11 @@
 namespace t2 {
 using namespace std::chrono;
 EngineLoop::EngineLoop(std::unique_ptr<YUnit> hw,std::filesystem::path nv):hw_(std::move(hw)),nvram_(std::move(nv)){
-	hw_->on_vblank=[this](YUnit& y){ ApplyCheats(y); };
+	hw_->on_vblank=[this](YUnit& y){ ApplyCheats(y); FollowMusic(); };
+	hw_->sound_filter=[this](uint16_t v){
+		if((v&0x300)!=0x100) return false;                       // not a command
+		const int c=v&0xff; if(c>sndcmd::LastMusic) return false;
+		lastMusic_=c; music_.Command(c); musicSlot=music_.slot; return c!=sndcmd::StopAll&&(ownMusic_>>music_.slot&1)!=0; };
 }
 EngineLoop::~EngineLoop(){ Stop(); }
 void EngineLoop::Start(){ { std::scoped_lock l(mx_); EnsureNvram(); hw_->reset(); hw_->snd.out.clear(); } th_=std::jthread([this](std::stop_token s){Run(s);}); }
@@ -18,6 +22,19 @@ void EngineLoop::ApplyCheats(YUnit& hw){
 	hw.rom[(map::StartStageRom-0xFF800000u)>>4]=uint16_t(std::clamp(cheats.startStage,1,7));
 	// A small extra margin when interpolating: sprites sliding in are then known before they show.
 	const int margin=ExtraColumns(gfx_.aspect)+(gfx_.interpolation?40:0); culling_.Apply(ram,margin); hw.wide_margin=margin;
+}
+// Once per frame. When a moment with a file begins, the board's music stops; when one without begins, the board picks it up again.
+void EngineLoop::FollowMusic(){
+	YUnitMemoryBridge m=Bridge(); auto rd=[&](map::BitAddr a){return int(m.Read<uint16_t>(a).value_or(0));};
+	music_.Frame(rd(map::Stage),rd(map::Player[0]+map::player::Energy)||rd(map::Player[1]+map::player::Energy)); musicSlot=music_.slot;
+	const bool quiet=ownMusic_>>music_.slot&1; if(quiet==boardQuiet_) return; boardQuiet_=quiet;
+	if(quiet) hw_->sound_command(sndcmd::StopAll); else if(lastMusic_) hw_->sound_command(uint8_t(lastMusic_));
+}
+// "Exit to game over" leaves the test menu with the switch still closed; the board then asks to open it. That screen never moves
+// and has exactly this many lit dots.
+void EngineLoop::WatchTestMenu(bool on){
+	int lit=0; if(on){ const auto& f=hw_->frame; for(int y=0;y<f.height;y++) for(int x=0;x<f.width;x++) lit+=(f.pal[f.pix[size_t(y*Frame::MaxW+x)]&0xfff]&0x7fff)!=0; }
+	exitFrames_=lit==2988?exitFrames_+1:0; if(exitFrames_>=15) testMenuDone=true;
 }
 void EngineLoop::ApplyInput(const PadInput& p){
 	uint16_t a=0xffff,b=0xffff; auto on=[](uint16_t& r,uint16_t m,bool v){if(v)r&=uint16_t(~m);};
@@ -49,7 +66,7 @@ void EngineLoop::Run(std::stop_token st){
 		if(Clock::now()-due>milliseconds(120)){origin=Clock::now();n=0;} else ++n;     // after a stall: resync, never fast-forward
 		if(paused_) continue;
 		PadInput in; { std::scoped_lock l(io_); in=in_; }
-		{ std::scoped_lock l(mx_); ApplyInput(in); StepOnce(); }
+		{ std::scoped_lock l(mx_); ApplyInput(in); StepOnce(); WatchTestMenu(in.test); }
 		lastTickNs_=due.time_since_epoch().count();
 	}
 }
@@ -62,8 +79,8 @@ std::vector<float> EngineLoop::TakeAudio(){ std::scoped_lock l(io_); std::vector
 void EngineLoop::SetInput(const PadInput& p){ std::scoped_lock l(io_); in_=p; }
 void EngineLoop::SetGraphics(const GraphicsConfig& g){ std::scoped_lock l(mx_); gfx_=g; }
 
-void EngineLoop::RunFrames(int n,const PadInput& p){ std::scoped_lock l(mx_); if(!ticks){EnsureNvram();hw_->reset();} for(int i=0;i<n;i++){ApplyInput(p);StepOnce();} }
-void EngineLoop::ResetGame(){ std::scoped_lock l(mx_); SaveNvram(); hw_->reset(); hw_->snd.out.clear(); }
+void EngineLoop::RunFrames(int n,const PadInput& p){ std::scoped_lock l(mx_); if(!ticks){EnsureNvram();hw_->reset();} for(int i=0;i<n;i++){ApplyInput(p);StepOnce();WatchTestMenu(p.test);} }
+void EngineLoop::ResetGame(){ std::scoped_lock l(mx_); SaveNvram(); hw_->reset(); hw_->snd.out.clear(); music_.Reset(); lastMusic_=0; }
 void EngineLoop::BootInto(int stage){
 	const int keep=cheats.startStage; cheats.startStage=stage; hw_->reset(); PadInput p;
 	auto hold=[&](int frames){ for(int i=0;i<frames;i++){ApplyInput(p);StepOnce(true);} };

@@ -1,6 +1,7 @@
 // EngineConfig.hpp - every visual option and cheat, with JSON persistence and presets.
 #pragma once
 #include "lang.hpp"
+#include "MusicSlots.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
@@ -29,7 +30,7 @@ NLOHMANN_JSON_SERIALIZE_ENUM(Crosshair,   {{Crosshair::GameSprite,"game"},{Cross
 struct GraphicsConfig {
 	// --- motion / presentation
 	bool  interpolation   = true;     // sub-tick sprite interpolation above 54.7 Hz
-	bool  vsync           = false;    // off = ALLOW_TEARING / VRR
+	bool  vsync           = true;     // off = ALLOW_TEARING / VRR
 	int   fpsLimit        = 0;        // 0 = unlimited
 	// --- picture geometry
 	AspectMode aspect     = AspectMode::Wide16x9;
@@ -86,12 +87,22 @@ struct CheatState {
 // Controller actions and their default buttons. Bit n = SDL gamepad button n; bits 26 and 27 are the left and right trigger.
 enum PadAction { PadFire, PadBomb, PadStart, PadCoin, PadMenu, PadActions };
 inline constexpr std::array<uint32_t,PadActions> DefaultBinds{ 1u<<27|1u<<0, 1u<<26|1u<<1|1u<<2, 1u<<6, 1u<<4, 1u<<3 };
+// A joystick, arcade gun or Wii remote that points at the screen: where it points is where you shoot.
+// x0/x1/y0/y1: what the axis reads at the left, right, top and bottom edge of the window. Buttons: see Guns.hpp, -1 = none.
+struct GunBind {
+	std::string id,path,name; int ax=-1,ay=-1; float x0=-1,x1=1,y0=-1,y1=1; int fire=-1,bomb=-1,start=-1,coin=-1;
+	[[nodiscard]] bool Set() const { return !id.empty()&&ax>=0&&ay>=0&&x0!=x1&&y0!=y1; }
+};
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GunBind, id, path, name, ax, ay, x0, x1, y0, y1, fire, bomb, start, coin)
 struct InputConfig {
 	bool twoMice=false; float volume=0.8f; bool mute=false; bool fullscreen=false;
 	int  padPlayer=0;                 // who the first controller plays: 0 = player 1 (together with the mouse), 1 = player 2
 	int  padSpeed=5;                  // 1..10
 	float deadZone=0.15f; bool rumble=true;
 	std::array<uint32_t,PadActions> binds=DefaultBinds;
+	std::array<GunBind,2> guns{};     // per player
+	bool wii=false;                   // look for Wii remotes
+	bool outputs=false;               // recoil signals over TCP, see Outputs.hpp
 	// Gives an action one button. An action that loses its last button that way gets the old ones in return.
 	void Bind(int action,uint32_t bit) {
 		const uint32_t old=binds[size_t(action)];
@@ -103,22 +114,31 @@ struct InputConfig {
 		for(auto& b:binds) if(!(b&=0x0fffffffu)) { binds=DefaultBinds; break; }
 	}
 };
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(InputConfig, twoMice, volume, mute, fullscreen, padPlayer, padSpeed, deadZone, rumble, binds)
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(InputConfig, twoMice, volume, mute, fullscreen, padPlayer, padSpeed, deadZone, rumble, binds, guns, wii, outputs)
 
 struct GameConfig { bool freePlay=true; bool dutch=false; bool pauseInMenu=true; };
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(GameConfig, freePlay, dutch, pauseInMenu)
 
+// The player's own music instead of the music of the arcade board. Effects and speech always stay.
+enum class MusicSource { Arcade, Genesis, Soundtrack };
+NLOHMANN_JSON_SERIALIZE_ENUM(MusicSource, {{MusicSource::Arcade,"arcade"},{MusicSource::Genesis,"genesis"},{MusicSource::Soundtrack,"soundtrack"}})
+struct MusicSet { std::string folder; std::array<std::string,MusicSlots> files{}; };   // folder: empty = <data>/music/...; file: empty = pick by name, "-" = arcade music
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MusicSet, folder, files)
+struct MusicConfig { MusicSource source=MusicSource::Arcade; float volume=0.7f; MusicSet genesis{},soundtrack{};
+	[[nodiscard]] MusicSet& Current() { return source==MusicSource::Soundtrack?soundtrack:genesis; } };
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(MusicConfig, source, volume, genesis, soundtrack)
+
 struct Config {
-	GraphicsConfig gfx{}; InputConfig input{}; GameConfig game{};
+	GraphicsConfig gfx{}; InputConfig input{}; GameConfig game{}; MusicConfig music{};
 	// Cheats are deliberately not persisted: every session starts clean.
 	static std::expected<Config,std::string> Load(const std::filesystem::path& p) {
 		std::ifstream f(p); if(!f) return Config{};
-		try { auto j=nlohmann::json::parse(f); Config c; c.gfx=j.value("graphics",GraphicsConfig{}); c.input=j.value("input",InputConfig{}); c.game=j.value("game",GameConfig{}); c.gfx.Sanitize(); c.input.Sanitize(); return c; }
+		try { auto j=nlohmann::json::parse(f); Config c; c.gfx=j.value("graphics",GraphicsConfig{}); c.input=j.value("input",InputConfig{}); c.game=j.value("game",GameConfig{}); c.music=j.value("music",MusicConfig{}); c.music.volume=std::clamp(c.music.volume,0.f,1.f); c.gfx.Sanitize(); c.input.Sanitize(); return c; }
 		catch(const std::exception& e) { return std::unexpected(std::string(e.what())); }
 	}
 	std::expected<void,std::string> Save(const std::filesystem::path& p) const {
 		auto tmp=p; tmp+=".tmp";
-		{ std::ofstream f(tmp); if(!f) return std::unexpected(tr("cannot write: ","kan niet schrijven: ")+p.string()); nlohmann::json j{{"graphics",gfx},{"input",input},{"game",game}}; for(auto& part:j) for(auto& v:part) if(v.is_number_float()) v=std::round(v.get<double>()*1e4)/1e4; f<<j.dump(2); }   // 0.8, not 0.800000011920929
+		{ std::ofstream f(tmp); if(!f) return std::unexpected(tr("cannot write: ","kan niet schrijven: ")+p.string()); nlohmann::json j{{"graphics",gfx},{"input",input},{"game",game},{"music",music}}; for(auto& part:j) for(auto& v:part) if(v.is_number_float()) v=std::round(v.get<double>()*1e4)/1e4; f<<j.dump(2); }   // 0.8, not 0.800000011920929
 		std::error_code ec; std::filesystem::rename(tmp,p,ec); if(ec) return std::unexpected(ec.message()); return {};
 	}
 };

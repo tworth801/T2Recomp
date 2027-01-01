@@ -16,6 +16,10 @@ int main(int c,char**v){
 		InputConfig i; i.Bind(PadFire,1u<<3); CHECK(i.binds[PadFire]==1u<<3); CHECK(i.binds[PadMenu]==DefaultBinds[PadFire]); i.Bind(PadBomb,1u<<6); CHECK(i.binds[PadStart]==DefaultBinds[PadBomb]); for(auto b:i.binds)CHECK(b!=0);
 		i.binds[0]=0; i.padSpeed=99; i.Sanitize(); CHECK(i.binds==DefaultBinds&&i.padSpeed==10); CHECK(GameConfig{}.freePlay&&!GameConfig{}.dutch&&InputConfig{}.padPlayer==0);
 	}
+	{ // the player's own music: which file goes with which moment
+		auto m=MatchTracks({"01 Title.mp3","02 Stage 1.mp3","03 Stage 2.mp3","10 Level 10.mp3","Steel Mill.mp3","Game Over.flac","Ending.wav"}); CHECK(m[MusicTitle]==0&&m[MusicLevel1]==1&&m[MusicLevel1+1]==2&&m[MusicLevel7]==4&&m[MusicContinue]==5&&m[MusicEnding]==6&&m[MusicLevel1+2]==3&&m[MusicLevel1+3]==-1);
+		auto n=MatchTracks({"a.mp3","b.mp3"}); CHECK(n[MusicLevel1]==0&&n[MusicLevel1+1]==1&&n[MusicTitle]==-1);
+		MusicDirector d; d.Frame(1,false); CHECK(d.slot==MusicTitle); d.Frame(1,true); CHECK(d.slot==MusicLevel1); d.Command(0x0c); d.Frame(1,true); CHECK(d.slot==MusicComplete); d.Frame(2,true); CHECK(d.slot==MusicLevel1+1); d.Frame(23,true); CHECK(d.slot==MusicLevel1+2); d.Frame(3,false); CHECK(d.slot==MusicContinue); d.Command(1); CHECK(d.slot==MusicTitle); d.Frame(8,true); CHECK(d.slot==MusicEnding); }
 	std::string err; auto roms=load_romset(v[1],err); if(!err.empty()){std::puts(err.c_str());return 2;}
 	const auto nv=std::filesystem::temp_directory_path()/"t2_test_nvram.bin"; std::filesystem::remove(nv);
 	EngineLoop e(std::make_unique<YUnit>(roms),nv); PadInput p; e.RunFrames(300,p);
@@ -24,6 +28,10 @@ int main(int c,char**v){
 	// free play: without credits, Start begins a game; with it off, Start does nothing
 	{ auto begin=[&](bool on){ e.SetFreePlay(on); e.WithMachine([&](YUnit&h,auto&){h.cmos[map::CmosCredits]=0;h.cmos[map::CmosCreditsCheck]=0xff;}); e.ResetGame(); e.RunFrames(420,p); p.start[0]=true; e.RunFrames(6,p); p.start[0]=false; e.RunFrames(250,p); return rd(map::Player[0]+map::player::Energy); };
 	  CHECK(begin(true)>0); CHECK(begin(false)==0); }
+	// the cabinet's test menu: "exit" is noticed, and nothing before that
+	{ PadInput q; q.test=true; e.ResetGame(); e.RunFrames(400,PadInput{}); e.RunFrames(60,q); auto tap=[&](bool& b){b=true;e.RunFrames(6,q);b=false;e.RunFrames(8,q);}; for(int i=0;i<6;i++)tap(q.start[1]); CHECK(!e.testMenuDone); tap(q.gun[0].trigger); e.RunFrames(80,q); CHECK(e.testMenuDone); e.testMenuDone=false; e.RunFrames(200,PadInput{}); CHECK(!e.testMenuDone); }
+	// own music keeps the board's music quiet, and it comes back when switched off
+	{ auto loud=[&]{double s=0;e.TakeAudio();for(int i=0;i<30;i++){e.RunFrames(5,PadInput{});for(float a:e.TakeAudio())s+=double(a)*double(a);}return s;}; e.SetFreePlay(true); e.ResetGame(); e.JumpToStage(4); e.RunFrames(400,p); e.SetOwnMusic(0xffff); e.RunFrames(60,p); const double off=loud(); e.SetOwnMusic(0); e.RunFrames(20,p); const double on=loud(); std::printf("      sound without %.1f, with %.1f\n",off,on); CHECK(on>off*1.5); }
 	e.JumpToStage(5); CHECK(rd(map::Stage)==5); e.RunFrames(1500,p);
 	// aiming reaches the game
 	e.JumpToStage(1); p.gun[0].x=1;p.gun[0].y=0.5f; p.gun[0].trigger=true;e.RunFrames(300,p); std::printf("      gun x %d\n",rd(map::Player[0]+map::player::GunX)); CHECK(std::abs(rd(map::Player[0]+map::player::GunX)-399)<=1);p.gun[0].trigger=false; p.gun[0].x=0.5f;
@@ -54,7 +62,7 @@ int main(int c,char**v){
 	SceneBuilder sb; int lo=999,hi=0; for(int i=0;i<60;i++){e.RunFrames(1,p);for(auto&f:e.Poll().fresh)sb.Push(f);for(auto&s:sb.Build(0.5f,g)){lo=std::min(lo,int(s.x));hi=std::max(hi,int(s.x+s.w));}} std::printf("      sprite range %d..%d\n",lo,hi); CHECK(lo<=-68); CHECK(hi>=468);
 	e.SetGraphics(GraphicsConfig::Make(Preset::Purist1991)); e.RunFrames(3,p); CHECK(rd(map::ClipX0)==0); CHECK(rd(map::ClipX1)==400);
 	// config round trip
-	{ Config a; a.gfx=GraphicsConfig::Make(Preset::Purist1991); a.gfx.crt=true; a.gfx.scanlines=0.7f; a.game.freePlay=false; a.input.Bind(PadFire,1u<<9); const auto f=std::filesystem::temp_directory_path()/"t2_cfg.json"; CHECK(a.Save(f).has_value()); auto b=Config::Load(f); CHECK(b&&b->gfx.crt&&b->gfx.scanlines==0.7f&&!b->game.freePlay&&b->input.binds==a.input.binds&&b->gfx.aspect==AspectMode::Arcade4x3); std::ofstream(f)<<"{kapot"; CHECK(!Config::Load(f)); }
+	{ Config a; a.gfx=GraphicsConfig::Make(Preset::Purist1991); a.gfx.crt=true; a.gfx.scanlines=0.7f; a.game.freePlay=false; a.input.Bind(PadFire,1u<<9); a.input.guns[1].id="x"; a.input.guns[1].x0=-0.5f; a.music.source=MusicSource::Genesis; a.music.genesis.files[3]="c.mp3"; const auto f=std::filesystem::temp_directory_path()/"t2_cfg.json"; CHECK(a.Save(f).has_value()); auto b=Config::Load(f); CHECK(b&&b->gfx.crt&&b->gfx.scanlines==0.7f&&!b->game.freePlay&&b->input.binds==a.input.binds&&b->input.guns[1].id=="x"&&b->input.guns[1].x0==-0.5f&&b->music.source==MusicSource::Genesis&&b->music.genesis.files[3]=="c.mp3"&&GraphicsConfig{}.vsync&&b->gfx.aspect==AspectMode::Arcade4x3); std::ofstream(f)<<"{kapot"; CHECK(!Config::Load(f)); }
 	// scanner finds the energy variable the way a developer would
 	{ RamWatch w; e.WithMachine([&](YUnit&,auto&){e.cheats={};}); e.JumpToStage(1); e.RunFrames(300,p); e.WithMachine([&](YUnit&,auto&b){w.Begin(b.Ram(),RamWatch::Width::U16);w.Narrow(b.Ram(),RamWatch::Filter::EqualTo,100);}); int last=100;
 	  for(int i=0;i<400&&w.Hits().size()>1;i++){e.RunFrames(20,p);int now=rd(map::Player[0]+map::player::Energy);e.WithMachine([&](YUnit&,auto&b){w.Narrow(b.Ram(),now<last?RamWatch::Filter::Decreased:RamWatch::Filter::Unchanged);});last=now;if(now<70)break;}

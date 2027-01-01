@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(T2Recomp VERSION 1.2.1 LANGUAGES C CXX)
+project(T2Recomp VERSION 1.2.2 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 23)          # std::expected is C++23; everything else is C++20
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -50,7 +50,7 @@ if(T2_BUILD_APP)
     FetchContent_Declare(SDL3 URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.8/SDL3-3.4.8.tar.gz)
     FetchContent_MakeAvailable(SDL3)
   endif()
-  add_executable(T2Recomp WIN32 src/app/main.cpp src/app/OverlayMenus.cpp src/app/Pads.cpp src/app/Renderer.cpp src/app/app.rc
+  add_executable(T2Recomp WIN32 src/app/main.cpp src/app/OverlayMenus.cpp src/app/Pads.cpp src/app/Guns.cpp src/app/Wiimotes.cpp src/app/Music.cpp src/app/Outputs.cpp src/app/Renderer.cpp src/app/app.rc
     third_party/imgui/imgui.cpp third_party/imgui/imgui_draw.cpp third_party/imgui/imgui_tables.cpp third_party/imgui/imgui_widgets.cpp
     third_party/imgui/imgui_impl_sdl3.cpp third_party/imgui/imgui_impl_dx12.cpp)
   target_include_directories(T2Recomp PRIVATE src/app third_party/imgui third_party/dxc generated_shaders)
@@ -62,5 +62,5 @@ if(T2_BUILD_APP)
     target_link_options(t2recomp PRIVATE -static)
     target_link_options(engine_test PRIVATE -static)
   endif()
-  target_link_libraries(T2Recomp PRIVATE t2program t2core d3d12 dxgi dxguid d3dcompiler $<IF:$<TARGET_EXISTS:SDL3::SDL3-static>,SDL3::SDL3-static,SDL3::SDL3>)
+  target_link_libraries(T2Recomp PRIVATE t2program t2core ws2_32 d3d12 dxgi dxguid d3dcompiler $<IF:$<TARGET_EXISTS:SDL3::SDL3-static>,SDL3::SDL3-static,SDL3::SDL3>)
 endif()

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.2
+
+### New
+
+- **Your own music** (F1 > Sound). Play your own mp3, flac or wav files instead of the cabinet's music: one set for the Genesis music and one for the film music. The game picks files by their name, or you choose one for every level. Effects and speech stay. No music is included.
+- **Arcade guns and analog joysticks** (F1 > Controls). Guns that Windows sees as a game controller now aim directly, for player 1 and player 2 separately. Shoot at three targets and press your buttons, and it is set up.
+- **Recoil signals** (F1 > Controls). `P1_CtmRecoil` and `P2_CtmRecoil` on TCP port 8000, for MAMEHooker and Hook of the Reaper. Off by default, and only for programs on the same computer.
+- **Wii remotes** (F1 > Controls), paired with Windows or through a DolphinBar. Experimental.
+- **The cabinet's test menu is easy to use.** Press F10 once, or choose it in F1 > Game. Arrow keys, d-pad or mouse wheel to move, Enter, A or shoot to choose, Esc or B to go back.
+
+### Better
+
+- Widescreen: the black area at the end of level 4 is filled.
+- V-Sync is now on by default. If you already have settings, yours stay as they are: turn it on in F1 > Picture.
+- The glow effect follows the rules of DirectX 12 more strictly. Some drivers may have had trouble with it.
+- When the graphics card stops responding, the log now says why. It also holds the driver version and picture settings.
+
+### Not tested on real hardware yet
+
+Arcade guns, Wii remotes and recoil solenoids. They were tested with simulated devices only. Please open an [issue](https://github.com/tworth801/T2Recomp/issues) and tell how it goes.
+
+To update, replace the files of the old version with the ones from the zip below. Your settings and scores stay as they are.
+
+**You need your own `term2.zip` (revision LA4).** No game files are included. New here? See [how to play](https://github.com/tworth801/T2Recomp#readme).
+
 ## 1.2.1
 
 - Removed unused code of the menu library that used the Windows clipboard directly and could open files. Some virus scanners may react to such code. The game itself has not changed.

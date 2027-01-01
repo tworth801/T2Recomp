@@ -96,8 +96,8 @@ static void PictureRows(Rows& m,Config& c,const Renderer& r,UiState& ui){
 	m.Action(tr("Reload shaders","Shaders herladen"),[&]{ui.reloadShaders=true;},tr("Shortcut: F5.","Sneltoets: F5."));
 }
 
-void DrawMenu(Config& c,EngineLoop& e,const Renderer& r,const Pads& pads,UiState& ui,const MenuInput& in){
-	if(!ui.menu||ui.scanner)return;
+void DrawMenu(Config& c,EngineLoop& e,const Renderer& r,const Pads& pads,Guns& guns,const Outputs& tcp,const Music& music,UiState& ui,const MenuInput& in){
+	if(!ui.menu||ui.scanner||guns.SetupPlayer()>=0)return;
 	CheatState cheats; e.WithMachine([&](YUnit&,auto&){cheats=e.cheats;}); int jump=0; bool reset=false,input=false,game=false; const int lastTab=ui.tab;
 	ui.tab=(ui.tab+in.nextTab-in.prevTab+TabCount*8)%TabCount; const int shown=ui.tab;   // a click on another page takes effect next frame
 	Rows m,mc,mi,mg;                                         // one 'changed' flag per kind of setting
@@ -118,6 +118,7 @@ void DrawMenu(Config& c,EngineLoop& e,const Renderer& r,const Pads& pads,UiState
 		mg.Head(tr("Cabinet","Kast"));
 		mg.Toggle("Free Play",c.game.freePlay,tr("On: just press Start. Off: insert coins first. If the game does not follow at once, choose Restart game.","Aan: alleen op Start drukken. Uit: eerst munten inwerpen. Neemt het spel dit niet meteen over, kies dan Spel herstarten."));
 		mg.Action(tr("Restart game","Spel herstarten"),[&]{reset=true;},tr("Turns the cabinet off and on again. Scores are kept.","Zet de kast uit en weer aan. Scores blijven bewaard."));
+		mg.Action(tr("Cabinet test menu","Testmenu van de kast"),[&]{ui.service=true;ui.menu=false;},tr("Difficulty, energy, bombs and more, as on the real cabinet. Ends a running game. Shortcut: F10.","Moeilijkheid, energie, raketten en meer, zoals op de echte kast. Een lopend spel stopt dan. Sneltoets: F10."));
 		mg.Head(tr("Program","Programma"));
 		{ auto& l=mg.Item(tr("Language","Taal"),""); l.value=c.game.dutch?"Nederlands":"English"; l.step=[&](int){c.game.dutch=!c.game.dutch;mg.changed=true;}; }
 		mg.Toggle(tr("Pause while this menu is open","Pauze zolang dit menu open is"),c.game.pauseInMenu);
@@ -135,9 +136,27 @@ void DrawMenu(Config& c,EngineLoop& e,const Renderer& r,const Pads& pads,UiState
 		mi.Action(tr("Restore default buttons","Standaardknoppen terugzetten"),[&]{i.binds=DefaultBinds;mi.changed=true;});
 		mi.Head(tr("Mouse and light gun","Muis en lightgun"));
 		mi.Toggle(tr("Two mice / light guns","Twee muizen / lightguns"),i.twoMice,tr("Player 1 and 2 each get their own mouse or light gun. The game then holds on to the cursor.","Speler 1 en 2 krijgen elk hun eigen muis of lightgun. De cursor wordt dan door het spel vastgehouden."));
+		mi.Head(tr("Arcade guns and analog joysticks","Arcade guns en analoge joysticks"));
+		for(int p=0;p<2;p++){ auto& g=i.guns[size_t(p)]; auto& row=mi.Action(p?tr("Player 2: set up","Speler 2: instellen"):tr("Player 1: set up","Speler 1: instellen"),[&guns,p]{guns.StartSetup(p);},tr("For a gun or joystick that Windows shows as a game controller, and for a Wii remote. Shoot at three targets and press the buttons you want to use.","Voor een gun of joystick die Windows als spelcontroller ziet, en voor een Wii-afstandsbediening. Schiet op drie doelen en druk op de knoppen die je wilt gebruiken."));
+			row.value=g.Set()?(g.name.empty()?"joystick":g.name)+(guns.For(p).on?"":tr(" (not connected)"," (niet aangesloten)")):guns.For(p).on?guns.For(p).name:tr("not used","niet gebruikt");
+			if(g.Set())mi.Action(tr("Do not use it any more","Niet meer gebruiken"),[&mi,&g]{g={};mi.changed=true;}).sub=true; }
+		mi.Toggle(tr("Wii remotes","Wii-afstandsbedieningen"),i.wii,tr("Pair the remote with Windows first, or use a DolphinBar in mode 4. Needs a sensor bar. B shoots, A is rocket, + is start. Experimental.","Koppel hem eerst aan Windows, of gebruik een DolphinBar in stand 4. Vraagt een sensorbalk. B schiet, A is raket, + is start. Experimenteel.")).value+=i.wii?" ("+std::to_string(guns.WiiCount())+")":"";
+		mi.Toggle(tr("Recoil signals (TCP port 8000)","Recoil-signalen (TCP-poort 8000)"),i.outputs,tr("For MAMEHooker or Hook of the Reaper on this computer: P1_CtmRecoil and P2_CtmRecoil follow the recoil of the cabinet's guns.","Voor MAMEHooker of Hook of the Reaper op deze computer: P1_CtmRecoil en P2_CtmRecoil volgen de terugslag van de guns op de kast.")).value+=tcp.State()==Outputs::Connected?tr(", connected",", verbonden"):tcp.State()==Outputs::PortBusy?tr(", port in use",", poort bezet"):"";
 		mi.Head(tr("Keyboard and mouse","Toetsenbord en muis"));
 		mi.Info(tr("Aim, shoot, rocket","Richten, schieten, raket"),tr("mouse, left button, right button","muis, linkerknop, rechterknop")); mi.Info("Start",tr("1 (player 2: 2)","1 (speler 2: 2)")); mi.Info(tr("Insert coin","Munt inwerpen"),tr("5 (player 2: 6)","5 (speler 2: 6)")); mi.Info(tr("Pause","Pauze"),"P"); mi.Info(tr("Cabinet test menu","Testmenu van de kast"),"F10"); break; }
-	default: m.Head(tr("Sound","Geluid")); m.Slider("Volume",c.input.volume,0,1,0.05f,"%.0f%%",100); m.Toggle(tr("Mute","Stil"),c.input.mute); break;
+	default: { m.Head(tr("Sound","Geluid")); m.Slider("Volume",c.input.volume,0,1,0.05f,"%.0f%%",100); m.Toggle(tr("Mute","Stil"),c.input.mute);
+		auto& mu=c.music; m.Head(tr("Music","Muziek"));
+		m.Choice(tr("Soundtrack","Soundtrack"),mu.source,{tr("Arcade (original)","Arcade (origineel)"),tr("Genesis, your own files","Genesis, eigen bestanden"),tr("T2 film, your own files","T2-film, eigen bestanden")},tr("Plays your own mp3, flac or wav files instead of the cabinet's music. Effects and speech stay. No music is included.","Speelt je eigen mp3-, flac- of wav-bestanden in plaats van de muziek van de kast. Effecten en stemmen blijven. Er zit geen muziek bij."));
+		if(mu.source==MusicSource::Arcade)break; auto& set=mu.Current(); const auto& list=music.Folder();
+		m.Slider(tr("Music volume","Volume van de muziek"),mu.volume,0,1,0.05f,"%.0f%%",100).sub=true;
+		{ auto& f=m.Action(tr("Folder","Map"),[&]{ui.pickFile=MusicSlots;},tr("Files with \"level 1\", \"title\" or \"ending\" in their name find their own place. The other ones fill the levels in order.","Bestanden met \"level 1\", \"title\" of \"ending\" in de naam vinden zelf hun plek. De andere vullen de levels op volgorde.")); f.sub=true; f.value=ToUtf8(music.FolderPath(mu).filename())+" ("+std::to_string(list.size())+")"; }
+		m.Action(tr("Everything automatic","Alles automatisch"),[&]{set.files={};m.changed=true;}).sub=true;
+		for(int s=0;s<MusicSlots;s++){ static constexpr const char* en[]={"Title screen","","","","","","","","Level completed","Continue and high scores","Ending"}; static constexpr const char* nl[]={"Titelscherm","","","","","","","","Level gehaald","Doorgaan en topscores","Einde"};
+			const bool level=s>=MusicLevel1&&s<=MusicLevel7; const auto& st=map::Stages[size_t(level?s-MusicLevel1:0)]; const std::string label=level?"Level "+std::string(tr(st.name,st.nameNl)):tr(en[s],nl[s]); auto& want=set.files[size_t(s)]; const auto& file=music.File(s);
+			auto& row=m.Item(label.c_str(),tr("Select this to choose a file. Left and right go through the files in the folder, automatic and arcade music.","Kies dit om een bestand te kiezen. Links en rechts lopen door de bestanden in de map, automatisch en arcademuziek.")); row.press=[&ui,s]{ui.pickFile=s;};
+			std::string v=file.empty()?tr("Arcade music","Arcademuziek"):ToUtf8(file.stem()); if(v.size()>34){size_t n=31;while(n&&(v[n]&0xc0)==0x80)n--;v=v.substr(0,n)+"...";} row.value=v+(want.empty()?" (auto)":"");
+			row.step=[&m,&want,&list](int d){ const int n=int(list.size())+2; int at=want.empty()?0:want=="-"?1:0; for(size_t k=0;k<list.size();k++)if(ToUtf8(list[k])==want)at=int(k)+2; at=(at+d+n)%n; want=at==0?"":at==1?"-":ToUtf8(list[size_t(at-2)]); m.changed=true; }; }
+		break; }
 	}
 
 	// ---- layout: everything scales with the window, so it reads the same on a laptop and on a television
@@ -197,15 +216,26 @@ void DrawMenu(Config& c,EngineLoop& e,const Renderer& r,const Pads& pads,UiState
 
 	if(mc.changed)e.WithMachine([&](YUnit&,auto&){e.cheats=cheats;}); input=mi.changed; game=mg.changed;
 	if(m.changed||input||game){c.gfx.Sanitize();c.input.Sanitize();ui.dirty=true;} if(in.close&&ui.bindAction<0)ui.menu=false;
-	if(jump){e.JumpToStage(jump);ui.menu=false;} if(reset){e.ResetGame();ui.menu=false;}
+	if(jump){ui.service=false;e.JumpToStage(jump);ui.menu=false;} if(reset){ui.service=false;e.ResetGame();ui.menu=false;}
 }
 void DrawScanner(EngineLoop& e,UiState& ui){
 	if(!ui.scanner)return; const float em=ImGui::GetFontSize(); ImGui::SetNextWindowSize({em*36,0},ImGuiCond_FirstUseEver); ImGui::SetNextWindowPos({em*2,em*2},ImGuiCond_FirstUseEver);
 	if(ImGui::Begin(tr("RAM scanner###scan","RAM-scanner###scan"),&ui.scanner,ImGuiWindowFlags_AlwaysAutoResize))ScannerTab(e); ImGui::End();
 }
+void DrawGunSetup(const Guns& g){
+	if(g.SetupPlayer()<0)return; auto* d=ImGui::GetForegroundDrawList(); const auto s=ImGui::GetIO().DisplaySize; const float k=std::max(0.5f,std::min(s.x/1000,s.y/720)); const int st=g.SetupStep();
+	d->AddRectFilled({0,0},s,IM_COL32(8,9,14,245)); const ImU32 white=IM_COL32(255,255,255,255),dim=IM_COL32(150,156,170,255),red=IM_COL32(230,50,40,255);
+	auto line=[&](ImFont* f,float size,float y,ImU32 c,const std::string& t){ const float w=f->CalcTextSizeA(size*k,FLT_MAX,0,t.c_str()).x; d->AddText(f,size*k,{std::floor((s.x-w)/2),std::floor(s.y/2+y*k)},c,t.c_str()); };
+	line(bold,34,-120,white,g.SetupPlayer()?tr("Set up the gun of player 2","Gun van speler 2 instellen"):tr("Set up the gun of player 1","Gun van speler 1 instellen"));
+	if(st<=Guns::BottomRight){ const ImVec2 c{s.x*(st==Guns::TopLeft?Guns::Lo:Guns::Hi),s.y*(st==Guns::BottomRight?Guns::Hi:Guns::Lo)}; const float r=26*k; d->AddCircle(c,r,red,0,4*k);d->AddCircleFilled(c,5*k,white);d->AddLine({c.x-r*1.6f,c.y},{c.x+r*1.6f,c.y},red,2*k);d->AddLine({c.x,c.y-r*1.6f},{c.x,c.y+r*1.6f},red,2*k);
+		line(regular,24,-50,white,tr("Aim at the target and pull the trigger.","Richt op het doel en haal de trekker over.")); line(regular,20,-10,dim,std::string(tr("Target ","Doel "))+std::to_string(st+1)+tr(" of 3"," van 3")); if(g.SetupProblem())line(regular,20,40,red,tr("No movement seen. Aim at the new target and try again.","Geen beweging gezien. Richt op het nieuwe doel en probeer opnieuw.")); }
+	else { line(regular,24,-50,white,st==Guns::AskBomb?tr("Press the button for rockets.","Druk op de knop voor raketten."):st==Guns::AskStart?tr("Press the button for Start.","Druk op de knop voor Start."):tr("Press the button for inserting a coin.","Druk op de knop voor een munt.")); line(regular,20,-10,dim,tr("Pull the trigger or press Enter to skip this one.","Haal de trekker over of druk op Enter om dit over te slaan.")); }
+	line(regular,20,90,dim,tr("Esc: stop","Esc: stoppen"));
+}
 void DrawStatus(EngineLoop& e,const Renderer& r,UiState& ui,double now){
 	const auto fl=ImGuiWindowFlags_NoDecoration|ImGuiWindowFlags_NoInputs|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoFocusOnAppearing|ImGuiWindowFlags_NoSavedSettings; const auto ds=ImGui::GetIO().DisplaySize;
 	if(ui.overlay){ImGui::SetNextWindowPos({ds.x-10,10},ImGuiCond_Always,{1,0});ImGui::SetNextWindowBgAlpha(0.6f);if(ImGui::Begin("##o",nullptr,fl))ImGui::Text(tr("%.0f fps   game %.2f ms/tick   tick %" PRIu64 "\n%s\n%s","%.0f fps   spel %.2f ms/tik   tik %" PRIu64 "\n%s\n%s"),ui.fps,e.simMs.load(),e.ticks.load(),r.AdapterName().c_str(),recomp_available?tr("statically recompiled","statisch gerecompileerd"):"interpreter");ImGui::End();}
-	if(now<ui.statusUntil){const bool top=ui.AnyOpen();ImGui::SetNextWindowPos({ds.x*0.5f,top?ds.y*0.04f:ds.y-20},ImGuiCond_Always,{0.5f,top?0.f:1.f});if(ImGui::Begin("##s",nullptr,fl))ImGui::TextUnformatted(ui.status.c_str());ImGui::End();}
+	if(ui.service&&!ui.AnyOpen()){ ImGui::SetNextWindowPos({ds.x*0.5f,2},ImGuiCond_Always,{0.5f,0.f});ImGui::SetNextWindowBgAlpha(0.8f); if(ImGui::Begin("##t",nullptr,fl))ImGui::TextUnformatted(tr("Arrow keys, d-pad or mouse wheel: up and down     Enter, A or shoot: choose     Esc or B: back to the game","Pijltjes, d-pad of muiswiel: omhoog en omlaag     Enter, A of schieten: kiezen     Esc of B: terug naar het spel"));ImGui::End(); }
+	else if(now<ui.statusUntil){const bool top=ui.AnyOpen();ImGui::SetNextWindowPos({ds.x*0.5f,top?ds.y*0.04f:ds.y-20},ImGuiCond_Always,{0.5f,top?0.f:1.f});if(ImGui::Begin("##s",nullptr,fl))ImGui::TextUnformatted(ui.status.c_str());ImGui::End();}
 }
 }

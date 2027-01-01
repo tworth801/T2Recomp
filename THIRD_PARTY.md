@@ -6,6 +6,7 @@
 | MAME Y-Unit and Williams sound board behaviour (re-implemented) | `src/core/yunit.cpp`, `src/core/soundboard.cpp` | Alex Pasadyn, Zsolt Vasvari, Ernesto Corvi, Aaron Giles; thanks to Kurt Mahan | BSD-3-Clause |
 | ymfm (YM2151) | `third_party/ymfm` | Aaron Giles | BSD-3-Clause |
 | miniz | `third_party/miniz` | Rich Geldreich, RAD Game Tools, Valve Software | MIT |
+| dr_mp3, dr_flac, dr_wav | `third_party/dr_libs` | David Reid | Public domain or MIT No Attribution |
 | Dear ImGui | `third_party/imgui` | Omar Cornut | MIT |
 | JSON for Modern C++ | `third_party/nlohmann` | Niels Lohmann | MIT |
 | DirectX Shader Compiler header | `third_party/dxc/dxcapi.h` | Microsoft Corporation | University of Illinois/NCSA (LLVM release licence) |

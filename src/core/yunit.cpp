@@ -57,7 +57,7 @@ void YUnit::write(uint32_t a,uint16_t v){
 		if((v&0xc00)==0x400) for(int i=0;i<8;i++)flash[i]=v>>i&1;
 		if((v&0xc00)==0x800){recoil[0]=v&1;recoil[1]=v&2;}
 		if(!(a&16))adc=uint8_t((v>>12)&3);
-		uint64_t t=cpu_now(); snd.reset_line(t,!(v&0x100)); snd.write(t,v); if(on_sound)on_sound(v); return;}
+		uint64_t t=cpu_now(); snd.reset_line(t,!(v&0x100)); if(!sound_filter||!sound_filter(v))snd.write(t,v); if(on_sound)on_sound(v); return;}
 	if((a&~31u)==0x01f00000){cmos_page=uint32_t((v>>6)&3)*0x1000;vbank=v>>5&1;autoerase=!(v>>4&1);return;}
 	if(a>=0xc0000000&&a<0xc0000200){cpu.io_register_w((a>>4)&31,v);return;}
 }

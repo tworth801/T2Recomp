@@ -9,6 +9,14 @@ Native Windows-recompilatie van Terminator 2: Judgment Day (Midway Y-Unit, 1991,
 - Preset Puristisch 1991 toont het originele beeld: elke nieuwe optie staat daar uit.
 - Claim niets over een echte pc, HDR, VRR, lightguns of twee muizen: dat is nog nooit getest. Alles is gecontroleerd onder Wine met een softwarematige videokaart.
 
+## Stand: 1.2.2
+Nieuw in 1.2.2, getest met nagebootste apparaten en onder Wine met het echte spel:
+- [x] **Eigen muziek**: `src/engine/MusicSlots.hpp` (welk moment is het, welk bestand hoort erbij), `src/app/Music.cpp` (afspelen). Muziekopdrachten van het spel zijn `0x01..0x1f`; die gaan niet naar de geluidskaart zolang het moment een eigen bestand heeft.
+- [x] **Guns en joysticks**: `src/app/Guns.cpp`. **Wii**: `src/app/Wiimotes.cpp`, nooit met een echte getest. **Recoil**: `src/app/Outputs.cpp`.
+- [x] **Testmenu**: F10 zet de schakelaar vast, toetsen worden korte drukjes op de startknoppen en trekker. "Exit" wordt herkend aan het aantal verlichte punten van het eindscherm (`WatchTestMenu`).
+- [x] V-Sync standaard aan, gloed volgens de regels van D3D12, oorzaak van een driver-reset in het log. Na een crash zet de volgende start DRED aan.
+- [ ] Crash op een AMD Ryzen 7 mini-pc: oorzaak onbekend, wacht op het log van de speler.
+
 ## Stand: 1.2.1 uitgebracht
 Af en getest:
 - [x] Breedbeeld zonder spiegelen: `src/engine/Backdrop.hpp`, uitleg in `docs/REVERSE-ENGINEERING.md`. Alle 7 levels nagelopen op 16:9; op 21:9 zijn vooral de levelstarts en het einde van level 3 bekeken. Niet gezien: het einde van level 7 na de smeltpot en de aftiteling.
@@ -27,11 +35,11 @@ Nog te doen, alles met ROM:
 - [x] **Free Play** werkt (`dev/fp.py`: 0 zonder, 100 met; beeld toont FREE PLAY). Gebouwd volgens MAME (`term2`): DIP `0x40` aan en `0x38` helemaal uit, samen `0xDFC3`; zie `EngineLoop::ApplyInput`. `dev/fp.py` en `engine_test` toetsen het. Onbekend: of het spel een wijziging meteen overneemt of pas na "Spel herstarten".
 - [x] `engine_test` met ROM: alles geslaagd (1.2.1).
 - [x] Menu en cheats in de Windows-exe met lopend spel (Wine). Trillen is daar niet te voelen.
-- [ ] Levels 2, 4 en 6 opnieuw nalopen; 1, 3, 5 en 7 zijn ruim een halve minuut gespeeld op 16:9.
+- [x] Levels 2 en 6 nagelopen op 16:9, 3 en 4 op 21:9 (1.2.2).
 - [x] Schermafbeeldingen in `screenshots/`.
 
 ## Bouwen
-- Windows: CMake + Visual Studio, zie `README.md` (deze route is nog niet getest). Linux/WSL: `bash tools/package.sh 1.2.0` maakt de deelbare zip, met een map van `t2recomp` als tweede argument de prive-versie.
+- Windows: CMake + Visual Studio, zie `README.md` (deze route is nog niet getest). Linux/WSL: `bash tools/package.sh 1.2.2` maakt de deelbare zip, met een map van `t2recomp` als tweede argument de prive-versie.
 - Shaders gewijzigd? `python3 tools/embed_shaders.py <dxc> shaders generated_shaders/shader_blobs.inc`.
 
 ## Testgereedschap (`dev/`, Linux of WSL)
